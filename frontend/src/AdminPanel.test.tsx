@@ -28,6 +28,7 @@ const profiles = {
 
 function renderSession(path: string, role: keyof typeof profiles) {
   window.sessionStorage.setItem("gestion-torneos.session", token);
+  let participantActive = true;
   const fetchMock = vi.fn<typeof fetch>(async (input, options) => {
     const url = new URL(String(input), "http://localhost:3000");
     const endpoint = url.pathname;
@@ -53,19 +54,25 @@ function renderSession(path: string, role: keyof typeof profiles) {
     if (endpoint === "/api/users")
       return Response.json({
         success: true,
-        data: [
-          {
-            idUsuario: 6,
-            nombre: "Niko",
-            email: "niko@example.test",
-            idRol: 3,
-            role: "participante",
-          },
-        ],
-        totalUsers: 1,
-        totalPages: 1,
+        data: participantActive
+          ? [
+              {
+                idUsuario: 6,
+                nombre: "Niko",
+                email: "niko@example.test",
+                idRol: 3,
+                role: "participante",
+              },
+            ]
+          : [],
+        totalUsers: participantActive ? 1 : 0,
+        totalPages: participantActive ? 1 : 0,
         currentPage: 1,
       });
+    if (endpoint === "/api/users/6" && options?.method === "DELETE") {
+      participantActive = false;
+      return Response.json({ success: true, message: "Usuario dado de baja" });
+    }
     if (
       endpoint.startsWith("/api/organizer-requests/") &&
       options?.method === "PATCH"
@@ -136,17 +143,14 @@ describe("Panel de administración y solicitudes de organizador", () => {
       const call = fetchMock.mock.calls.find(
         ([input, options]) =>
           new URL(String(input), "http://localhost:3000").pathname ===
-            "/api/organizer-requests" &&
-          options?.method === "POST",
+            "/api/organizer-requests" && options?.method === "POST",
       );
       expect(call).toBeDefined();
       expect(JSON.parse(String(call?.[1]?.body))).toEqual({
         message: "Tengo experiencia organizando torneos",
       });
     });
-    expect(
-      await screen.findByText(/Solicitud enviada/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Solicitud enviada/)).toBeInTheDocument();
   });
 
   it("el administrador ve la solicitud y puede aprobarla", async () => {
@@ -166,8 +170,7 @@ describe("Panel de administración y solicitudes de organizador", () => {
       const call = fetchMock.mock.calls.find(
         ([input, options]) =>
           new URL(String(input), "http://localhost:3000").pathname ===
-            "/api/organizer-requests/1" &&
-          options?.method === "PATCH",
+            "/api/organizer-requests/1" && options?.method === "PATCH",
       );
       expect(call).toBeDefined();
       expect(JSON.parse(String(call?.[1]?.body))).toEqual({
@@ -216,5 +219,56 @@ describe("Panel de administración y solicitudes de organizador", () => {
     expect(
       screen.queryByRole("heading", { name: "Panel de administrador" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("confirma la baja antes de retirar a la cuenta de la lista", async () => {
+    const prototype = HTMLDialogElement.prototype;
+    Object.defineProperties(prototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    try {
+      const user = userEvent.setup();
+      const fetchMock = renderSession("/admin", "administrador");
+      const deactivation = await screen.findByRole("button", {
+        name: "Dar de baja a Niko",
+      });
+      await user.click(deactivation);
+      expect(screen.getByRole("dialog")).toHaveAccessibleName(
+        "¿Dar de baja a Niko?",
+      );
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(
+        fetchMock.mock.calls.some(
+          ([, options]) => options?.method === "DELETE",
+        ),
+      ).toBe(false);
+
+      await user.click(deactivation);
+      await user.click(screen.getByRole("button", { name: "Confirmar baja" }));
+      expect(
+        await screen.findByText("Niko quedó dado de baja."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Dar de baja a Niko" }),
+      ).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/users\/6$/),
+        expect.objectContaining({ method: "DELETE" }),
+      );
+    } finally {
+      Reflect.deleteProperty(prototype, "showModal");
+      Reflect.deleteProperty(prototype, "close");
+    }
   });
 });

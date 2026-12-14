@@ -15,6 +15,8 @@ El registro público crea una cuenta con rol participante. La API usa la cuenta 
 
 Cualquier cuenta con sesión puede usar **Mis equipos**, **Solicitudes** y **Notificaciones**. El capitán vinculado puede enviar invitaciones y responder pedidos de ingreso. Solo el capitán vinculado o un administrador puede eliminar un equipo, y el historial de inscripciones bloquea esa operación.
 
+Desde **Administración → Usuarios y roles**, un administrador puede dar de baja a participantes y organizadores. La baja revoca el acceso y conserva las inscripciones y los resultados. Las cuentas administradoras están protegidas de esa acción.
+
 **Mis torneos** muestra los torneos que creó la cuenta autenticada. Los torneos de demostración sin organizador vinculado quedan bajo gestión administrativa. La [referencia de la API](api.md) detalla los permisos por operación.
 
 ## Funcionalidades disponibles

@@ -19,6 +19,6 @@ router.get("/", getAllUsers);
 router.get("/:id", validateUserExists, getUserById);
 router.patch("/:id/role", assignUserRole);
 router.put("/:id", validateUserExists, updateUser);
-router.delete("/:id", validateUserExists, deleteUser);
+router.delete("/:id", deleteUser);
 
 export default router;

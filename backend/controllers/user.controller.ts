@@ -1,8 +1,10 @@
 import { Request, Response } from "express";
 import { Op } from "sequelize";
 
+import database from "../config/database.js";
 import Role from "../models/role.js";
 import User from "../models/user.js";
+import { entityIdSchema } from "../schemas/id.schema.js";
 
 // --- OBTENER TODOS ---
 export const getAllUsers = async (
@@ -15,7 +17,8 @@ export const getAllUsers = async (
     const limit = parseInt(req.query.limit as string) || 10;
     const offset = (page - 1) * limit;
 
-    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
     const searchById = /^\d+$/.test(search);
 
     const { count, rows: users } = await User.findAndCountAll({
@@ -124,28 +127,64 @@ export const updateUser = async (
   }
 };
 
-// --- ELIMINAR USUARIO ---
 export const deleteUser = async (
   req: Request,
   res: Response,
 ): Promise<Response> => {
+  const target = entityIdSchema.max(2_147_483_647).safeParse(req.params.id);
+  if (!target.success) {
+    return res.status(400).json({
+      success: false,
+      message: "El identificador del usuario no es válido",
+    });
+  }
+  if (target.data === res.locals.authUser.idUsuario) {
+    return res.status(403).json({
+      success: false,
+      message: "No podés dar de baja tu propia cuenta",
+    });
+  }
+
   try {
-    // Recupero el usuario del middleware
-    const user = res.locals.user;
+    const outcome = await database.transaction(async (transaction) => {
+      const user = await User.findByPk(target.data, {
+        attributes: ["idUsuario", "idRol", "sessionVersion"],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!user) return "not_found";
 
-    await user.destroy();
+      const role = await Role.findByPk(user.idRol, { transaction });
+      if (role?.nombre !== "participante" && role?.nombre !== "organizador") {
+        return "forbidden";
+      }
 
+      await user.increment("sessionVersion", { transaction });
+      await user.destroy({ transaction });
+      return "deactivated";
+    });
+
+    if (outcome === "not_found") {
+      return res.status(404).json({
+        success: false,
+        message: "El usuario especificado no existe o ya fue dado de baja",
+      });
+    }
+    if (outcome === "forbidden") {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Solo se pueden dar de baja cuentas de participantes u organizadores",
+      });
+    }
     return res.status(200).json({
       success: true,
-      message: "Usuario eliminado con exito",
+      message: "Usuario dado de baja",
     });
-  } catch (error: unknown) {
-    const errorMessage =
-      error instanceof Error ? error.message : "Error desconocido";
+  } catch {
     return res.status(500).json({
       success: false,
-      message: "Error al eliminar el usuario",
-      error: errorMessage,
+      message: "No se pudo dar de baja la cuenta",
     });
   }
 };

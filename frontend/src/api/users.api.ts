@@ -1,5 +1,5 @@
 import type { PaginatedResponse } from "../types/api";
-import { apiGet, apiPatch } from "./client";
+import { apiDelete, apiGet, apiPatch } from "./client";
 
 export type UserRole = "administrador" | "participante" | "organizador";
 
@@ -37,13 +37,19 @@ export function listUsers(
   return apiGet<UsersResponse>(`/api/users?${query.toString()}`, { token });
 }
 
-export function assignUserRole(
-  userId: number,
-  role: UserRole,
-  token: string,
-) {
+export function assignUserRole(userId: number, role: UserRole, token: string) {
   return apiPatch<
-    { success: boolean; data: { idUsuario: number; idRol: number; role: UserRole } },
+    {
+      success: boolean;
+      data: { idUsuario: number; idRol: number; role: UserRole };
+    },
     { role: UserRole }
   >(`/api/users/${userId}/role`, { role }, token);
+}
+
+export function deactivateUser(userId: number, token: string) {
+  return apiDelete<{ success: boolean; message: string }>(
+    `/api/users/${userId}`,
+    token,
+  );
 }
