@@ -3624,7 +3624,7 @@
                 "{{accountId}}"
               ]
             },
-            "description": "Administrador. Aplica la baja lógica a la cuenta de prueba indicada en accountId."
+            "description": "Administrador. Aplica la baja lógica a la cuenta participante u organizadora indicada en accountId, revoca sus sesiones y conserva su historial. Las cuentas administradoras están protegidas."
           },
           "response": [],
           "event": [

@@ -10,6 +10,7 @@ import {
 import { listRoles, type Role } from "../api/roles.api";
 import {
   assignUserRole,
+  deactivateUser,
   listUsers,
   type AdminUser,
   type UserRole,
@@ -17,6 +18,7 @@ import {
 import { ApiError } from "../api/client";
 import { notifyRolesChanged, useAuthSession } from "../auth/auth-session";
 import AccountPagination from "../components/AccountPagination";
+import MatchActionDialog from "../components/MatchActionDialog";
 import type { PaginatedResponse } from "../types/api";
 
 const roleLabels: Record<string, string> = {
@@ -66,6 +68,10 @@ export default function AdminPage() {
   const [userError, setUserError] = useState("");
   const [busyUser, setBusyUser] = useState<number | null>(null);
   const [roleDraft, setRoleDraft] = useState<Record<number, UserRole>>({});
+  const [userToDeactivate, setUserToDeactivate] = useState<AdminUser | null>(
+    null,
+  );
+  const [deactivationError, setDeactivationError] = useState("");
 
   const [requests, setRequests] = useState<{
     key: string;
@@ -136,7 +142,7 @@ export default function AdminPage() {
       },
     );
     return () => controller.abort();
-  }, [requestsKey, status, requestPage, token]);
+  }, [requestsKey, status, requestPage, token, usersRevision]);
 
   function changeRole(user: AdminUser, role: UserRole) {
     setRoleDraft((current) => ({ ...current, [user.idUsuario]: role }));
@@ -156,10 +162,49 @@ export default function AdminPage() {
           item.idUsuario === user.idUsuario ? { ...item, role } : item,
         ),
       );
-      setUserFeedback(`Rol de ${user.nombre} actualizado a ${roleLabels[role]}.`);
+      setUserFeedback(
+        `Rol de ${user.nombre} actualizado a ${roleLabels[role]}.`,
+      );
     } catch (failure) {
       setUserError(
-        failure instanceof ApiError ? failure.message : "No se pudo asignar el rol.",
+        failure instanceof ApiError
+          ? failure.message
+          : "No se pudo asignar el rol.",
+      );
+    } finally {
+      setBusyUser(null);
+    }
+  }
+
+  async function confirmDeactivation() {
+    if (!token || !userToDeactivate || busyUser !== null) return;
+    const { idUsuario, nombre } = userToDeactivate;
+    setBusyUser(idUsuario);
+    setDeactivationError("");
+    setUserFeedback("");
+    try {
+      await deactivateUser(idUsuario, token);
+      setUserToDeactivate(null);
+      setUsers((current) =>
+        current.filter((item) => item.idUsuario !== idUsuario),
+      );
+      setUserFeedback(`${nombre} quedó dado de baja.`);
+      if (userPage > 1 && users.length === 1) {
+        setQuery(
+          (previous) => {
+            const params = new URLSearchParams(previous);
+            params.set("userPage", String(userPage - 1));
+            return params;
+          },
+          { replace: true },
+        );
+      }
+      setUsersRevision((revision) => revision + 1);
+    } catch (failure) {
+      setDeactivationError(
+        failure instanceof ApiError
+          ? failure.message
+          : "No se pudo dar de baja la cuenta.",
       );
     } finally {
       setBusyUser(null);
@@ -179,7 +224,9 @@ export default function AdminPage() {
               value: {
                 ...current.value,
                 data: current.value.data.map((row) =>
-                  row.id === item.id ? { ...row, status: answer.data.status } : row,
+                  row.id === item.id
+                    ? { ...row, status: answer.data.status }
+                    : row,
                 ),
               },
             }
@@ -214,7 +261,10 @@ export default function AdminPage() {
         <div>
           <p className="eyebrow">Administración</p>
           <h1>Panel de administrador</h1>
-          <p>Asigná roles y respondé las solicitudes para ser organizador.</p>
+          <p>
+            Gestioná las cuentas y respondé las solicitudes para ser
+            organizador.
+          </p>
         </div>
       </header>
 
@@ -260,12 +310,13 @@ export default function AdminPage() {
           </p>
         )}
         {!usersLoaded && <p role="status">Cargando usuarios…</p>}
-        {usersLoaded && users.length === 0 && <p>No se encontraron usuarios.</p>}
+        {usersLoaded && users.length === 0 && (
+          <p>No se encontraron usuarios.</p>
+        )}
         {users.length > 0 && (
           <div className="resource-list">
             {users.map((user) => {
-              const currentRole =
-                user.role ?? roleById.get(user.idRol) ?? "";
+              const currentRole = user.role ?? roleById.get(user.idRol) ?? "";
               const chosen = roleDraft[user.idUsuario] ?? currentRole;
               return (
                 <article className="resource-card" key={user.idUsuario}>
@@ -298,6 +349,21 @@ export default function AdminPage() {
                     >
                       Guardar rol
                     </button>
+                    {(currentRole === "participante" ||
+                      currentRole === "organizador") && (
+                      <button
+                        className="danger-button"
+                        type="button"
+                        disabled={busyUser !== null}
+                        onClick={() => {
+                          setDeactivationError("");
+                          setUserToDeactivate(user);
+                        }}
+                        aria-label={`Dar de baja a ${user.nombre}`}
+                      >
+                        Dar de baja
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -307,11 +373,46 @@ export default function AdminPage() {
         <AccountPagination
           page={userPage}
           totalPages={userPages}
+          disabled={busyUser !== null}
           onPage={(next) =>
             setQuery({ ...Object.fromEntries(query), userPage: String(next) })
           }
         />
       </section>
+
+      {userToDeactivate && (
+        <MatchActionDialog
+          title={`¿Dar de baja a ${userToDeactivate.nombre}?`}
+          description={`La cuenta ${userToDeactivate.email} perderá el acceso. Sus inscripciones y resultados quedarán guardados.`}
+          onCancel={() => {
+            if (busyUser === null) setUserToDeactivate(null);
+          }}
+        >
+          {deactivationError && (
+            <p className="feedback-message feedback-error" role="alert">
+              {deactivationError}
+            </p>
+          )}
+          <div className="match-result-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={busyUser !== null}
+              onClick={() => setUserToDeactivate(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              className="danger-button"
+              type="button"
+              disabled={busyUser !== null}
+              onClick={() => void confirmDeactivation()}
+            >
+              {busyUser === null ? "Confirmar baja" : "Dando de baja…"}
+            </button>
+          </div>
+        </MatchActionDialog>
+      )}
 
       <section className="form-card" aria-labelledby="admin-requests-title">
         <h2 id="admin-requests-title">Solicitudes de organizador</h2>
@@ -369,8 +470,7 @@ export default function AdminPage() {
             {shownRequests.data.map((item) => (
               <article className="resource-card" key={item.id}>
                 <h3>
-                  {item.userName}{" "}
-                  <small>(ID {item.userId})</small>
+                  {item.userName} <small>(ID {item.userId})</small>
                 </h3>
                 <p>{item.userEmail}</p>
                 <blockquote>{item.message}</blockquote>

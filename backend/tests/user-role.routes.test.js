@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
+import database from "../config/database.js";
 import Role from "../models/role.js";
 import User from "../models/user.js";
 
@@ -26,7 +27,7 @@ describe("Asignación de roles", () => {
   beforeEach(() => {
     vi.stubEnv("JWT_SECRET", secret);
     vi.spyOn(User, "findByPk").mockImplementation(async (id) => {
-      if (id === 1) return User.build({ idUsuario: id, idRol: 10 });
+      if (id === 1 || id === 5) return User.build({ idUsuario: id, idRol: 10 });
       if (id === 2 || id === 3) return User.build({ idUsuario: id, idRol: 30 });
       if (id === 4) return User.build({ idUsuario: id, idRol: 20 });
       return null;
@@ -178,6 +179,61 @@ describe("Asignación de roles", () => {
       401, 401, 401,
     ]);
     expect(User.findByPk).not.toHaveBeenCalled();
+  });
+
+  it("impide que un participante dé de baja a otra cuenta", async () => {
+    const startTransaction = vi.spyOn(database, "transaction");
+
+    await request(app)
+      .delete("/api/users/3")
+      .set("Authorization", `Bearer ${token(2, 30)}`)
+      .expect(403);
+
+    expect(startTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 5])(
+    "protege la cuenta administradora %s aunque se invoque el endpoint directamente",
+    async (targetId) => {
+      const transaction = { LOCK: { UPDATE: "UPDATE" } };
+      vi.spyOn(database, "transaction").mockImplementation((work) =>
+        work(transaction),
+      );
+      const destroy = vi.spyOn(User.prototype, "destroy");
+
+      await request(app)
+        .delete(`/api/users/${targetId}`)
+        .set("Authorization", `Bearer ${token(1)}`)
+        .expect(403);
+
+      expect(destroy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("revoca las sesiones y aplica la baja lógica bajo el mismo bloqueo", async () => {
+    const transaction = { LOCK: { UPDATE: "UPDATE" } };
+    vi.spyOn(database, "transaction").mockImplementation((work) =>
+      work(transaction),
+    );
+    const target = User.build({ idUsuario: 2, idRol: 30, sessionVersion: 0 });
+    User.findByPk.mockResolvedValueOnce(
+      User.build({ idUsuario: 1, idRol: 10 }),
+    );
+    User.findByPk.mockResolvedValueOnce(target);
+    const increment = vi.spyOn(target, "increment").mockResolvedValue(target);
+    const destroy = vi.spyOn(target, "destroy").mockResolvedValue(undefined);
+
+    await request(app)
+      .delete("/api/users/2")
+      .set("Authorization", `Bearer ${token(1)}`)
+      .expect(200);
+
+    expect(User.findByPk).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({ transaction, lock: "UPDATE" }),
+    );
+    expect(increment).toHaveBeenCalledWith("sessionVersion", { transaction });
+    expect(destroy).toHaveBeenCalledWith({ transaction });
   });
 
   it("protege los roles base contra cambios de nombre", async () => {

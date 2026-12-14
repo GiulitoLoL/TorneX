@@ -924,7 +924,7 @@ configuración del sistema.
 | `GET /api/users?page=1&limit=10` | Administrador. Lista cuentas activas con paginación. |
 | `GET /api/users/:id` | Administrador. Consulta una cuenta activa. |
 | `PUT /api/users/:id` | Administrador. Actualiza `nombre` o `email`. |
-| `DELETE /api/users/:id` | Administrador. Da de baja la cuenta de forma lógica. |
+| `DELETE /api/users/:id` | Administrador. Da de baja a un participante u organizador y revoca sus sesiones. Conserva el historial. Devuelve `403` para una cuenta administradora. |
 | `GET /api/roles` y `GET /api/roles/:id` | Consultas públicas del catálogo de roles. |
 | `POST /api/roles` | Administrador. Crea un rol con `nombre`. |
 | `PUT /api/roles/:id` | Administrador. Actualiza el `nombre` de un rol adicional. |
