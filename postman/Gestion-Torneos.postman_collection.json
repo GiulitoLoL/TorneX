@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6edba1ac-6fd5-4e2c-87fe-f882d42e27ee",
     "name": "Gestión de torneos - API",
-    "description": "API de TorneX, Grupo 16. Incluye autenticación con verificación de correo y recuperación, torneos, inscripciones, equipos, partidas y resultados de los seis formatos, notificaciones y administración. Importá la colección y, para solicitudes autenticadas, el ambiente adjunto. La URL por defecto apunta al entorno local. Para consultar la versión publicada configurá baseUrl con https://proyecto-final-tup.vercel.app.",
+    "description": "API de TorneX, Grupo 16. Incluye autenticación con verificación de correo y recuperación, torneos, inscripciones, equipos, partidas y resultados de los seis formatos, notificaciones y administración. Importá la colección y, para solicitudes autenticadas, el ambiente adjunto. La URL por defecto apunta al entorno local. Para consultar la versión publicada configurá baseUrl con https://www.tornex.com.ar.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -16,6 +16,16 @@
     },
     {
       "key": "tournamentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expectedTournamentEndDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newTournamentEndDate",
       "value": "",
       "type": "string"
     },
@@ -180,7 +190,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/tournaments/occupancy?page=1",
-            "description": "Resume cupos e inscripciones activas de torneos abiertos. Usá hasMore para avanzar a la siguiente página."
+            "description": "Resume cupos e inscripciones activas de torneos abiertos con fecha de fin vigente. Usá hasMore para avanzar a la siguiente página."
           },
           "response": []
         },
@@ -215,6 +225,11 @@
                   "disabled": true
                 },
                 {
+                  "key": "currentOnly",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
                   "key": "page",
                   "value": "1"
                 },
@@ -232,7 +247,7 @@
                 }
               ]
             },
-            "description": "Consulta pública de torneos vigentes. Se pueden ajustar la búsqueda, el estado, la modalidad, el orden y la paginación desde Params.",
+            "description": "Consulta pública de torneos visibles. Activá currentOnly en Params para excluir los que ya pasaron su fecha de fin. También podés ajustar la búsqueda, el estado, la modalidad, el orden y la paginación.",
             "auth": {
               "type": "noauth"
             }
@@ -551,6 +566,52 @@
                 "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/swiss-schedule",
                 "description": "Usá los índices y el orden de los participantes del cruce pendiente. La revisión de la fecha figura en swissSchedule y vale 0 al programarla por primera vez."
               }
+            }
+          ]
+        },
+        {
+          "name": "Resolver el vencimiento",
+          "description": "Acciones del organizador del torneo o de administración. Usá un torneo de prueba y copiá su fecha de fin actual a expectedTournamentEndDate.",
+          "auth": {
+            "type": "bearer",
+            "bearer": [
+              {
+                "key": "token",
+                "value": "{{authOrganizerToken}}",
+                "type": "string"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "Extender la fecha de fin",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"extend\",\n  \"expectedEndDate\": \"{{expectedTournamentEndDate}}\",\n  \"endDate\": \"{{newTournamentEndDate}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/deadline",
+                "description": "Indicá una fecha de fin nueva igual o posterior a hoy en Argentina."
+              },
+              "response": []
+            },
+            {
+              "name": "Cerrar torneo vencido sin campeón",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"close\",\n  \"expectedEndDate\": \"{{expectedTournamentEndDate}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/deadline",
+                "description": "Cierra el torneo sin campeón y conserva su historial de partidas."
+              },
+              "response": []
             }
           ]
         },

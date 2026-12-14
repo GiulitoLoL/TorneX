@@ -19,9 +19,31 @@ erDiagram
         varchar nombre
         varchar email UK
         varchar password "Hash"
+        boolean email_verification_pending
+        int session_version
         timestamp createdAt
         timestamp updatedAt
         timestamp deletedAt "Baja lógica"
+    }
+
+    ACCOUNT_EMAIL_TOKENS {
+        int user_id PK, FK
+        varchar purpose PK
+        varchar email
+        varchar token_hash UK
+        timestamp issued_at
+        timestamp expires_at
+    }
+
+    ORGANIZER_REQUESTS {
+        int id PK
+        int user_id FK
+        text message
+        varchar status
+        int reviewed_by FK "Opcional"
+        timestamp reviewed_at "Opcional"
+        timestamp created_at
+        timestamp updated_at
     }
 
     TOURNAMENTS {
@@ -42,6 +64,7 @@ erDiagram
         date start_date
         date end_date
         varchar status
+        boolean closed_for_deadline "Cierre por vencimiento sin campeón"
         int organizer_id "Identificador histórico"
         int organizer_account_id "Vínculo lógico opcional a usuario"
         boolean is_archived "Retiro administrativo"
@@ -157,6 +180,9 @@ erDiagram
     }
 
     ROL ||--o{ USUARIO : "define permisos"
+    USUARIO ||--o{ ACCOUNT_EMAIL_TOKENS : "recibe tokens de correo"
+    USUARIO ||--o{ ORGANIZER_REQUESTS : "solicita el rol"
+    USUARIO |o--o{ ORGANIZER_REQUESTS : "revisa la solicitud"
     TOURNAMENTS ||--o{ TOURNAMENT_REGISTRATIONS : "recibe inscripciones"
     TOURNAMENTS ||--o| TOURNAMENT_INITIAL_DRAWS : "guarda el inicio"
     TOURNAMENTS ||--o{ TOURNAMENT_INDIVIDUAL_REGISTRATIONS : "admite participantes"

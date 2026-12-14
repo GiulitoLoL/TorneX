@@ -1,4 +1,4 @@
-# Sistema de Gestión de Torneos
+# TorneX
 
 Aplicación web para crear, administrar y seguir torneos, equipos e
 inscripciones desde una única plataforma. Es un proyecto académico del
@@ -17,10 +17,13 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 - Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
 - Equipos, integrantes y gestión de capitanes.
 - Búsqueda en servidor con espera de 300 ms y exportación de los listados de torneos y equipos en PDF y CSV.
+- Ranking de campeones individuales y por equipos e indicador de ocupación de los torneos abiertos.
+- Avisos de vencimiento para organizadores, con opciones para extender la fecha o cerrar el torneo sin campeón.
 - Registro e inicio de sesión con reCAPTCHA, verificación de correo, recuperación de contraseña y permisos por rol. Las cuentas pueden usar **Mis equipos**, **Solicitudes** y **Notificaciones**. Organizadores y administradores también tienen **Mis torneos**.
-- PostgreSQL con migraciones, datos de demostración y pruebas del backend y el frontend.
+- Administración de roles, solicitudes de organizador y baja lógica de usuarios.
+- PostgreSQL con migraciones, datos de demostración y pruebas del backend, del frontend y de recorridos completos.
 
-El grupo integra los cambios en `dev` y publica la entrega desde `main`. El sitio público usa PostgreSQL administrado en Neon. [Aplicación en Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
+El grupo integra los cambios en `dev` y publica la entrega desde `main`. El sitio público usa PostgreSQL administrado en Neon. [TorneX](https://www.tornex.com.ar/) · [Dominio de Vercel](https://proyecto-final-tup.vercel.app/) · [Guía de despliegue](docs/deployment-vercel.md).
 
 ## Tecnologías principales
 
@@ -29,7 +32,7 @@ El grupo integra los cambios en `dev` y publica la entrega desde `main`. El siti
 | Frontend      | React, TypeScript, React Router, Vite y CSS     |
 | Backend       | Node.js, Express y Zod                          |
 | Persistencia  | PostgreSQL, Sequelize y Sequelize CLI           |
-| Calidad       | Vitest, Testing Library, Supertest y ESLint     |
+| Calidad       | Vitest, Testing Library, Supertest, Playwright y ESLint |
 | Entorno local | npm, Docker Compose, Git y variables de entorno |
 
 ## Requisitos

@@ -19,7 +19,7 @@ formatos. El JSON versionado deja vacíos los tokens y las contraseñas.
 
 Sin un ambiente seleccionado, las consultas públicas usan el `baseUrl` de
 la colección. Para probar Vercel, duplicá el ambiente local, cambiá `baseUrl` a
-`https://proyecto-final-tup.vercel.app` e iniciá sesión con cuentas de ese entorno.
+`https://www.tornex.com.ar` e iniciá sesión con cuentas de ese entorno.
 La variable debe contener el dominio y omitir el sufijo `/api`.
 [Guía de verificación](../docs/deployment-vercel.md#8-desplegar-y-validar).
 
@@ -29,6 +29,8 @@ La variable debe contener el dominio y omitir el sufijo `/api`.
 | --------------------- | --------------------------------------------------------------------------- |
 | `baseUrl`             | Dominio de la API. El ambiente seleccionado tiene prioridad. |
 | `tournamentId`        | Torneo utilizado en consultas, cambios e inscripciones                      |
+| `expectedTournamentEndDate` | Fecha de fin actual del torneo vencido (`AAAA-MM-DD`). |
+| `newTournamentEndDate` | Nueva fecha de fin al extender un torneo (`AAAA-MM-DD`). |
 | `teamId`              | Equipo utilizado en consultas y operaciones                                 |
 | `captainId`           | ID del capitán al crear o vincular un equipo y al preparar un plantel |
 | `userId`              | Usuario utilizado para agregar o retirar integrantes                        |
@@ -123,7 +125,8 @@ aviso y tomá el identificador de su campo `requestId`.
 
 ## Orden recomendado para una demostración
 
-Las búsquedas de torneos vigentes y equipos se pueden ejecutar como invitado.
+Las búsquedas de torneos y equipos se pueden ejecutar como invitado. Activá
+`currentOnly=true` en **Listar torneos → Params** para excluir los vencidos.
 Las solicitudes de gestión usan `authAdminToken`. Para obtener el token, ejecutá
 **06 - Autenticación y roles → Iniciar sesión como administrador** con una
 cuenta administradora del ambiente seleccionado.
@@ -138,6 +141,14 @@ cuenta administradora del ambiente seleccionado.
 8. Inscribir el equipo en el torneo seleccionando `captainId` y `userId` como
    integrantes del plantel.
 9. Listar los equipos inscritos y descargar el PDF.
+
+### Resolver un vencimiento
+
+En **02 - Torneos → Resolver el vencimiento**, usá un torneo de prueba con
+fecha de fin pasada. Copiá `endDate` del detalle a `expectedTournamentEndDate`.
+Elegí **Extender la fecha de fin** y completá `newTournamentEndDate`, o ejecutá
+**Cerrar torneo vencido sin campeón**. La carpeta usa `authOrganizerToken`
+del dueño del torneo. Para probar como administrador, usá `authAdminToken`.
 
 ### Probar partidas y resultados
 

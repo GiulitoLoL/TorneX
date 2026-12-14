@@ -14,7 +14,7 @@ del organizador (`e62b639`) y las reglas compartidas (`2672f2b`).
 
 | Requisito                           | Evidencia                                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Proyecto y repositorio accesibles   | Rama de entrega `main` y [prototipo en Vercel](https://proyecto-final-tup.vercel.app/).             |
+| Proyecto y repositorio accesibles   | Rama de entrega `main` y [TorneX en producción](https://www.tornex.com.ar/). |
 | Análisis de código real             | Secciones 1 a 5 de este documento, con diagnóstico, alternativas, decisiones y costos.                 |
 | Código y documentación localizables | Referencias a servicios, migraciones y pruebas. [Índice de documentación](../README.md#documentación). |
 

@@ -4,12 +4,12 @@ La entrega usa el proyecto de Vercel y la base Neon existentes. Esta guía
 incluye el proceso de publicación, la preparación de una base nueva y la
 restauración de un respaldo de Render para futuras instalaciones.
 
-## Publicación del prototipo
+## Publicación de la entrega
 
 El grupo integra el código en `dev` y promueve la entrega a `main` mediante un
-pull request. Con la integración de GitHub activa, configurá `main` como rama de
-producción en Vercel. La alternativa manual es publicar desde `main` con Vercel
-CLI. [Sitio del prototipo](https://proyecto-final-tup.vercel.app/).
+pull request. La publicación del proyecto se hace desde `main` con Vercel CLI.
+Si se conecta la integración de GitHub, configurá `main` como rama de producción.
+[TorneX](https://www.tornex.com.ar/) · [Dominio de Vercel](https://proyecto-final-tup.vercel.app/).
 
 ## Arquitectura del despliegue
 

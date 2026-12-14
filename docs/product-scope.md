@@ -1,4 +1,4 @@
-# Alcance funcional del prototipo
+# Alcance funcional de TorneX
 
 El Grupo 16 desarrolla una aplicación para organizar torneos, administrar equipos e inscripciones y consultar la información de cada competencia.
 
@@ -26,14 +26,14 @@ Desde **Administración → Usuarios y roles**, un administrador puede dar de ba
 | Torneos            | Búsqueda, filtros, orden, paginación, detalle, creación, edición y eliminación de borradores. Seis formatos con validaciones específicas. |
 | Equipos            | Catálogo, detalle, creación, edición, eliminación, integrantes y asignación de capitanes. El catálogo admite búsqueda y paginación.       |
 | Membresías         | Solicitudes e invitaciones con aceptación o rechazo. **Mis equipos** muestra las membresías vinculadas a la cuenta.                       |
-| Notificaciones     | Bandeja privada con avisos de solicitudes e invitaciones, estado de lectura y acceso al trámite.                                          |
+| Notificaciones     | Bandeja privada con avisos de solicitudes, invitaciones y torneos vencidos, estado de lectura y acceso al detalle correspondiente. |
 | Inscripciones      | Alta, listado y retiro de equipos con selección de plantel. En torneos individuales, cada participante gestiona su inscripción. |
 | Partidas           | Sorteo, tablero, resultados, avance y cierre para los seis formatos. |
 | Reportes           | PDF con datos del torneo, ocupación e inscripciones activas, individuales o por equipos. |
 | Ranking            | Tablas públicas por títulos de jugadores y equipos, con buscador y filtro para jugadores de planteles campeones. |
 | Ocupación          | Gráfico en el inicio con inscripciones activas y cupos de torneos abiertos. Cada barra lleva al detalle del torneo. |
-| Usuarios           | Registro, inicio y cierre de sesión, consulta de la cuenta y asignación de roles desde Postman.                                           |
-| Entorno de entrega | Aplicación pública en [Vercel](https://proyecto-final-tup.vercel.app/) con PostgreSQL administrado en Neon.                               |
+| Usuarios           | Registro con verificación de correo, inicio y cierre de sesión, recuperación de contraseña, consulta de cuenta, solicitudes de organizador y administración de roles y bajas. |
+| Entorno de entrega | [TorneX en producción](https://www.tornex.com.ar/) con Vercel y PostgreSQL administrado en Neon. |
 
 ## Reglas del dominio
 
@@ -55,5 +55,5 @@ Desde **Administración → Usuarios y roles**, un administrador puede dar de ba
 
 ## Funcionalidades pendientes
 
-- Control en la interfaz para cancelar torneos. La transición está disponible por API.
+- Control en la interfaz para cancelar un torneo por motivos distintos al vencimiento. La transición está disponible por API.
 - Incorporar marcadores y clasificaciones al reporte PDF.
