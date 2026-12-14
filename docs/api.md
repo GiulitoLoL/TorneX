@@ -10,7 +10,7 @@ y su guía de uso en [`postman/README.md`](../postman/README.md).
 ## Convenciones
 
 - URL local: `http://localhost:3000`.
-- URL de producción: [aplicación en Vercel](https://proyecto-final-tup.vercel.app/).
+- URL de producción en [TorneX](https://www.tornex.com.ar/). También disponible en el [dominio de Vercel](https://proyecto-final-tup.vercel.app/).
 - Prefijo actual: `/api`.
 - Solicitudes y respuestas: JSON.
 - Identificadores: enteros positivos autoincrementales.
@@ -51,7 +51,8 @@ Comprueba que Express responde.
 ### Ocupación de inscripciones
 
 `GET /api/tournaments/occupancy?page=1` es público y devuelve hasta seis torneos
-con estado `open` que no estén retirados, ordenados por el cierre de inscripción.
+abiertos, sin retirar y con fecha de fin vigente, ordenados por el cierre de
+inscripción. La fecha de fin incluye todo ese día en Argentina.
 Cada fila incluye `id`, `name`, `isTeamTournament`, `maxParticipants` y
 `registrationCount`. Se cuentan equipos inscritos en torneos por equipos y
 cuentas con inscripción activa en torneos individuales. `hasMore` indica si
@@ -59,8 +60,8 @@ hay otra página. El inicio calcula el porcentaje de ocupación con estos datos.
 
 ### Acceso por rol
 
-Invitados y participantes pueden consultar torneos abiertos (`open`) o en curso
-(`in_progress`). El organizador también puede consultar sus propios torneos en
+Invitados y participantes pueden consultar torneos abiertos (`open`), en
+preparación (`preparing`) o en curso (`in_progress`). El organizador también puede consultar sus propios torneos en
 cualquier estado y el administrador puede consultar todos. La API aplica el
 alcance al listado paginado y al detalle. Un detalle fuera del alcance responde
 `404`.
@@ -77,12 +78,13 @@ organizador del torneo o administrador. Las operaciones protegidas requieren
 | Parámetro  | Valores                                                                               | Predeterminado |
 | ---------- | ------------------------------------------------------------------------------------- | -------------- |
 | `search`   | Texto en nombre o descripción                                                         | Sin búsqueda   |
-| `status`   | `draft`, `open`, `in_progress`, `finished`, `cancelled`                               | Todos          |
+| `status`   | `draft`, `open`, `preparing`, `in_progress`, `finished`, `cancelled`                  | Todos los visibles para la cuenta |
 | `modality` | `league`, `single_elimination`, `groups_playoff`, `swiss`, `free_for_all`, `gauntlet` | Todas          |
 | `page`     | Entero mayor o igual a 1                                                              | `1`            |
 | `limit`    | Entero entre 1 y 100                                                                  | `10`           |
 | `sortBy`   | `createdAt`, `name`, `startDate`                                                      | `createdAt`    |
 | `order`    | `asc`, `desc`                                                                         | `desc`         |
+| `currentOnly` | `true` limita a torneos cuya fecha de fin es hoy o posterior en Argentina | Sin filtro |
 
 La búsqueda no distingue mayúsculas de minúsculas. El identificador funciona como
 segundo criterio de orden para mantener resultados estables entre páginas.

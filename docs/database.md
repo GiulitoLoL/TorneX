@@ -13,8 +13,17 @@ claves foráneas de los vínculos que verifica la aplicación.
 
 `rol` tiene un `idRol` y un nombre único. `usuario` guarda `idUsuario`,
 nombre, correo único y el hash de la contraseña. `usuario.idRol` referencia a
-`rol.idRol`. La baja lógica de una cuenta usa `deletedAt`. La API comprueba
-que la cuenta siga activa y utiliza su rol vigente para autorizar operaciones.
+`rol.idRol`. `email_verification_pending` registra la confirmación de correo
+pendiente. La baja lógica usa `deletedAt` e incrementa `session_version` para
+invalidar sesiones anteriores. La API comprueba que la cuenta siga activa y
+utiliza su rol vigente para autorizar operaciones.
+
+### `account_email_tokens` y `organizer_requests`
+
+`account_email_tokens` guarda el hash y vencimiento del token de confirmación
+de correo o recuperación de contraseña, con un registro por usuario y propósito.
+`organizer_requests` conserva el pedido de cambio de rol, su estado y, cuando se
+resuelve, la cuenta que lo revisó y la fecha de resolución.
 
 ### `tournaments`
 
@@ -52,6 +61,10 @@ registra el motivo, la fecha y el ID de quien lo realizó.
 La migración `021-add-free-for-all-win-method.cjs` agrega
 `free_for_all_win_method`. La base admite `points` o `elimination` en
 Free-for-All. Un valor nulo en un torneo anterior se interpreta como eliminación.
+
+La migración `022-add-tournament-deadline-closure.cjs` agrega
+`closed_for_deadline`. El indicador distingue el cierre sin campeón por
+vencimiento de otras cancelaciones y conserva el historial de partidas.
 
 Valores actuales de `modality`:
 
