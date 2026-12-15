@@ -439,6 +439,17 @@ export default function PublicHomePage() {
               sus datos principales.
             </p>
           </article>
+          <article className="feature-card">
+            <span className="feature-number" aria-hidden="true">04</span>
+            <h3>Torne-xitos</h3>
+            <p>
+              Armá un torneo privado de eliminación directa para jugar con hasta
+              16 amigos o familiares. Sorteá los cruces y registrá los ganadores.
+            </p>
+            <Link className="all-tournaments-link" to="/torne-xitos">
+              Ir a Torne-xitos
+            </Link>
+          </article>
         </div>
       </section>
     </main>

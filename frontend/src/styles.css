@@ -2227,7 +2227,7 @@ section[aria-labelledby="modules-title"] > h2 {
 
 .features-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -2276,10 +2276,6 @@ section[aria-labelledby="modules-title"] > h2 {
   .compact-tournament-grid,
   .features-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .feature-card:last-child {
-    grid-column: 1 / -1;
   }
 
   .featured-card {

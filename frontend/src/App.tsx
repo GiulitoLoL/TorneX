@@ -21,6 +21,7 @@ import RankingPage from "./pages/RankingPage";
 import RegisterPage from "./pages/RegisterPage";
 import TeamDetailPage from "./pages/TeamDetailPage";
 import TeamRequestsPage from "./pages/TeamRequestsPage";
+import TorneXitosPage from "./pages/TorneXitosPage";
 import TeamsPage from "./pages/TeamsPage";
 import TournamentDetailPage from "./pages/TournamentDetailPage";
 import TournamentMatchesPage from "./pages/TournamentMatchesPage";
@@ -102,6 +103,7 @@ function AppRoutes() {
       <Route path="/teams" element={<TeamsPage />} />
       <Route path="/teams/:id" element={<TeamDetailPage />} />
       <Route path="/ranking" element={<RankingPage />} />
+      <Route path="/torne-xitos" element={<TorneXitosPage />} />
       <Route path="/tournaments" element={<TournamentsPage />} />
       <Route
         path="/tournaments/archived"

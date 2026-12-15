@@ -183,6 +183,9 @@ function SessionNavigation() {
 
           {session.status === "signedIn" && (
             <>
+              <Link className="header-nav-link" to="/torne-xitos">
+                Torne-xitos
+              </Link>
               {hasTournamentAccess && (
                 <Link className="header-nav-link" to="/my-tournaments">
                   Mis torneos

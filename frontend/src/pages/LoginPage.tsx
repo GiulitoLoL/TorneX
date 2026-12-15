@@ -57,7 +57,8 @@ export default function LoginPage() {
     }
   }
 
-  if (session.status === "signedIn") return <Navigate to="/" replace />;
+  if (session.status === "signedIn")
+    return <Navigate to={state?.returnTo === "/torne-xitos" ? "/torne-xitos" : "/"} replace />;
 
   const disabled = submitting || session.status === "checking";
 

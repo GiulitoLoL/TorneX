@@ -12,6 +12,8 @@ inscripciones desde una única plataforma. Es un proyecto académico del
 
 ## Estado actual
 
+- **Torne-xitos** permite a cualquier cuenta crear un torneo privado de eliminación directa con 2 a 16 nombres. Hay un solo torneo abierto por cuenta. El creador puede usar **Azar** durante la preparación, fijar los cruces al comenzar y registrar o corregir ganadores mientras no haya una partida posterior afectada. El torneo se cierra al definir al campeón o al cerrar sin completar. Los participantes no necesitan cuentas.
+
 - Torneos con seis formatos, búsqueda, filtros, paginación, edición y retiro administrativo. [Alcance funcional](docs/product-scope.md).
 - Inscripciones individuales o por equipos, con selección de plantel y reporte PDF de inscripciones.
 - Tablero de partidas para los seis formatos, con sorteo, marcadores, avance, desempates según el formato y cierre.
@@ -47,8 +49,8 @@ El grupo integra los cambios en `dev` y publica la entrega desde `main`. El siti
 1. Clonar el repositorio y entrar en la carpeta:
 
    ```bash
-   git clone https://github.com/NikolasRamos/Proyecto-final-TUP.git
-   cd Proyecto-final-TUP
+   git clone https://github.com/GiulitoLoL/TorneX.git
+   cd TorneX
    git switch main
    ```
 
