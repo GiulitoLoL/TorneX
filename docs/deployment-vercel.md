@@ -11,6 +11,17 @@ pull request. La publicación del proyecto se hace desde `main` con Vercel CLI.
 Si se conecta la integración de GitHub, configurá `main` como rama de producción.
 [TorneX](https://www.tornex.com.ar/) · [Dominio de Vercel](https://proyecto-final-tup.vercel.app/).
 
+### Actualización del frontend abierto en el navegador
+
+Cada compilación genera un identificador de versión y el archivo estático
+`/app-version.json`. Al pasar a una pantalla con una ruta diferente, el
+frontend consulta ese archivo sin caché, antes de mostrar el contenido nuevo.
+Si el identificador cambió, recarga la URL de destino y conserva la sesión.
+Los cambios de filtros y las acciones dentro de la misma pantalla se mantienen.
+Si la consulta falla o excede dos segundos, se permite continuar con la versión
+actual. El mecanismo funciona a partir de la primera carga de una versión que
+lo incorpora. Vite mantiene su recarga de desarrollo habitual.
+
 ## Arquitectura del despliegue
 
 ```text
