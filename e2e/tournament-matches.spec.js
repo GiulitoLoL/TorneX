@@ -78,7 +78,7 @@ async function signInAsAdmin(page) {
   await page.getByLabel("Contraseña", { exact: true }).fill(admin.password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(
-    page.getByRole("button", { name: "Cerrar sesión" }),
+    page.getByRole("button", { name: /^Menú de cuenta de / }),
   ).toBeVisible();
 }
 
