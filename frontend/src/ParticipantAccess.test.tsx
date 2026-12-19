@@ -102,9 +102,26 @@ describe("Permisos del participante en React", () => {
     const user = userEvent.setup();
     renderSession("/");
 
-    expect(
-      await screen.findByRole("link", { name: "Mis equipos" }),
-    ).toHaveAttribute("href", "/my-teams");
+    const accountMenu = await screen.findByRole("button", {
+      name: `Menú de cuenta de ${profile.nombre}`,
+    });
+    await user.click(accountMenu);
+    expect(screen.getByRole("link", { name: "Mis equipos" })).toHaveAttribute(
+      "href",
+      "/my-teams",
+    );
+    expect(screen.queryByRole("link", { name: "Mis torneos" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Administración" })).toBeNull();
+
+    const notificationButton = screen.getByRole("button", {
+      name: /^Notificaciones/,
+    });
+    await user.click(notificationButton);
+    expect(accountMenu).toHaveAttribute("aria-expanded", "false");
+    expect(notificationButton).toHaveAttribute("aria-expanded", "true");
+    await user.click(accountMenu);
+    expect(notificationButton).toHaveAttribute("aria-expanded", "false");
+    expect(accountMenu).toHaveAttribute("aria-expanded", "true");
 
     expect(screen.getByRole("link", { name: "Ver todos" })).toHaveAttribute(
       "href",
@@ -115,6 +132,7 @@ describe("Permisos del participante en React", () => {
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Ver equipos" }));
+    expect(accountMenu).toHaveAttribute("aria-expanded", "false");
     expect(
       await screen.findByRole("heading", { name: "Equipos", level: 1 }),
     ).toBeInTheDocument();
@@ -193,6 +211,20 @@ describe("Permisos del participante en React", () => {
     const fetchMock = renderSession("/teams/42", "administrador", null);
     const user = userEvent.setup();
 
+    await user.click(
+      await screen.findByRole("button", { name: /^Menú de cuenta de / }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Administración" }),
+    ).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Mis torneos" })).toHaveAttribute(
+      "href",
+      "/my-tournaments",
+    );
+    expect(screen.getByRole("link", { name: "Mis equipos" })).toHaveAttribute(
+      "href",
+      "/my-teams",
+    );
     await user.click(
       await screen.findByRole("button", { name: "Asignar capitán" }),
     );

@@ -85,7 +85,12 @@ describe("CreateTournamentPage", () => {
       </MemoryRouter>,
     );
 
+    const accountMenu = screen.getByRole("button", {
+      name: /^Menú de cuenta de /,
+    });
+    await user.click(accountMenu);
     await user.click(screen.getByRole("link", { name: "Mis torneos" }));
+    expect(accountMenu).toHaveAttribute("aria-expanded", "false");
 
     expect(
       screen.getByRole("heading", { name: "Mis torneos" }),

@@ -76,8 +76,15 @@ function SessionNavigation() {
     Boolean(token),
   );
   const [notificationsError, setNotificationsError] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [openPopover, setOpenPopover] = useState<
+    "notifications" | "account" | null
+  >(null);
+  const notificationsOpen = openPopover === "notifications";
+  const accountOpen = openPopover === "account";
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const notificationButtonRef = useRef<HTMLButtonElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
 
   const refreshNotifications = useCallback(
     (signal?: AbortSignal) => {
@@ -125,19 +132,29 @@ function SessionNavigation() {
   }, [token, refreshNotifications]);
 
   useEffect(() => {
-    if (!notificationsOpen) return;
+    if (!openPopover) return;
+
+    const menuRef =
+      openPopover === "notifications" ? notificationMenuRef : accountMenuRef;
+    const buttonRef =
+      openPopover === "notifications"
+        ? notificationButtonRef
+        : accountButtonRef;
 
     function closeOnOutsideClick(event: PointerEvent) {
       if (
         event.target instanceof Node &&
-        !notificationMenuRef.current?.contains(event.target)
+        !menuRef.current?.contains(event.target)
       ) {
-        setNotificationsOpen(false);
+        setOpenPopover(null);
       }
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setNotificationsOpen(false);
+      if (event.key === "Escape") {
+        setOpenPopover(null);
+        buttonRef.current?.focus();
+      }
     }
 
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -146,7 +163,7 @@ function SessionNavigation() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [notificationsOpen]);
+  }, [openPopover]);
 
   const unreadNotifications = notificationResult?.unread ?? 0;
   const hasTeamAccess = Boolean(getTeamCreatorToken(session));
@@ -186,23 +203,9 @@ function SessionNavigation() {
               <Link className="header-nav-link" to="/torne-xitos">
                 Torne-xitos
               </Link>
-              {hasTournamentAccess && (
-                <Link className="header-nav-link" to="/my-tournaments">
-                  Mis torneos
-                </Link>
-              )}
-              {hasTeamAccess && (
-                <Link className="header-nav-link" to="/my-teams">
-                  Mis equipos
-                </Link>
-              )}
-              {session.user.role === "administrador" && (
-                <Link className="header-nav-link" to="/admin">
-                  Administración
-                </Link>
-              )}
               <div className="notification-menu-wrap" ref={notificationMenuRef}>
                 <button
+                  ref={notificationButtonRef}
                   className="notification-link"
                   type="button"
                   aria-label={
@@ -216,7 +219,7 @@ function SessionNavigation() {
                   title="Notificaciones"
                   onClick={() => {
                     const nextOpen = !notificationsOpen;
-                    setNotificationsOpen(nextOpen);
+                    setOpenPopover(nextOpen ? "notifications" : null);
                     if (nextOpen) reloadNotifications();
                   }}
                 >
@@ -286,7 +289,7 @@ function SessionNavigation() {
                                 }`}
                                 key={notificationKey(notification)}
                                 to={notificationHref(notification)}
-                                onClick={() => setNotificationsOpen(false)}
+                                onClick={() => setOpenPopover(null)}
                               >
                                 <span
                                   className="notification-item-indicator"
@@ -312,22 +315,91 @@ function SessionNavigation() {
                     <Link
                       className="notification-all-link"
                       to="/notifications"
-                      onClick={() => setNotificationsOpen(false)}
+                      onClick={() => setOpenPopover(null)}
                     >
                       Ver todas las notificaciones
                     </Link>
                   </section>
                 )}
               </div>
-              <div className="account-identity">
-                <strong>{session.user.nombre}</strong>
+              <div
+                className="account-menu-wrap"
+                ref={accountMenuRef}
+                onBlur={(event) => {
+                  if (
+                    accountOpen &&
+                    event.relatedTarget instanceof Node &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                  ) {
+                    setOpenPopover(null);
+                  }
+                }}
+              >
                 <button
-                  className="signout-link"
+                  ref={accountButtonRef}
+                  className="account-menu-trigger"
                   type="button"
-                  onClick={signOut}
+                  aria-label={`Menú de cuenta de ${session.user.nombre}`}
+                  aria-expanded={accountOpen}
+                  aria-controls="account-menu"
+                  onClick={() => setOpenPopover(accountOpen ? null : "account")}
                 >
-                  Cerrar sesión
+                  <strong>{session.user.nombre}</strong>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
+                <div
+                  className="account-menu"
+                  id="account-menu"
+                  hidden={!accountOpen}
+                >
+                  {hasTeamAccess && (
+                    <NavLink
+                      className="account-menu-link"
+                      to="/my-teams"
+                      onClick={() => setOpenPopover(null)}
+                    >
+                      Mis equipos
+                    </NavLink>
+                  )}
+                  {hasTournamentAccess && (
+                    <NavLink
+                      className="account-menu-link"
+                      to="/my-tournaments"
+                      onClick={() => setOpenPopover(null)}
+                    >
+                      Mis torneos
+                    </NavLink>
+                  )}
+                  {session.user.role === "administrador" && (
+                    <NavLink
+                      className="account-menu-link"
+                      to="/admin"
+                      onClick={() => setOpenPopover(null)}
+                    >
+                      Administración
+                    </NavLink>
+                  )}
+                  <button
+                    className="account-menu-link account-menu-signout"
+                    type="button"
+                    onClick={() => {
+                      setOpenPopover(null);
+                      signOut();
+                    }}
+                  >
+                    Cerrar sesión
+                  </button>
+                </div>
               </div>
             </>
           )}

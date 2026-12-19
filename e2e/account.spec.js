@@ -15,7 +15,7 @@ async function signIn(page, account) {
   await page.goto("/login");
   await submitLogin(page, account);
   await expect(
-    page.getByRole("button", { name: "Cerrar sesión" }),
+    page.getByRole("button", { name: /^Menú de cuenta de / }),
   ).toBeVisible();
 }
 
@@ -86,7 +86,7 @@ test("Registra una cuenta, verifica el correo y habilita el inicio de sesión", 
 
   await submitLogin(page, account);
   await expect(
-    page.getByRole("button", { name: "Cerrar sesión" }),
+    page.getByRole("button", { name: /^Menú de cuenta de / }),
   ).toBeVisible();
   await expect(page.getByText(account.name, { exact: true })).toBeVisible();
 });
@@ -97,6 +97,7 @@ test("Recupera la cuenta e invalida la sesión, contraseña y enlace anteriores"
   request,
 }) => {
   await signIn(page, recoveryAccount);
+  await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
   await page.getByRole("link", { name: "Mis equipos" }).click();
   await expect(page).toHaveURL("/my-teams");
 
@@ -161,6 +162,9 @@ test("El administrador otorga el rol y el participante crea su primer torneo com
   const administration = await browser.newPage({ baseURL });
   try {
     await signIn(administration, admin);
+    await administration
+      .getByRole("button", { name: /^Menú de cuenta de / })
+      .click();
     await administration.getByRole("link", { name: "Administración" }).click();
     const users = administration.getByRole("region", {
       name: "Usuarios y roles",
@@ -193,6 +197,7 @@ test("El administrador otorga el rol y el participante crea su primer torneo com
   await expect(page).toHaveURL(/\/tournaments\/\d+$/);
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
+  await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
   await page.getByRole("link", { name: "Mis torneos" }).click();
   await expect(page).toHaveURL("/my-tournaments");
   await expect(

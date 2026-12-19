@@ -1317,7 +1317,9 @@ section[aria-labelledby="modules-title"] > h2 {
 .brand-x {
   margin-left: 0.03em;
   color: var(--torne-red);
-  text-shadow: 0 0 0.2rem rgb(223 23 36 / 44%), 0 0 1rem rgb(223 23 36 / 38%);
+  text-shadow:
+    0 0 0.2rem rgb(223 23 36 / 44%),
+    0 0 1rem rgb(223 23 36 / 38%);
 }
 
 .session-controls {
@@ -1583,21 +1585,96 @@ section[aria-labelledby="modules-title"] > h2 {
   flex-shrink: 0;
 }
 
-.account-identity {
-  display: grid;
-  justify-items: end;
-  gap: 0.12rem;
-  max-width: 13rem;
-  text-align: right;
+.account-menu-wrap {
+  position: relative;
+  min-width: 0;
+  max-width: 16rem;
 }
 
-.account-identity strong {
-  overflow: hidden;
+.account-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   max-width: 100%;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #e1e2e6;
+  border-radius: 0.7rem;
+  background: #ffffff;
   color: #202228;
+  cursor: pointer;
+}
+
+.account-menu-trigger:hover,
+.account-menu-trigger[aria-expanded="true"] {
+  background: #fff0f1;
+  color: var(--torne-red-dark);
+}
+
+.account-menu-trigger strong {
+  overflow: hidden;
+  min-width: 0;
   font-size: 0.92rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.account-menu-trigger svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  transition: transform 150ms ease;
+}
+
+.account-menu-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.account-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  display: grid;
+  gap: 0.12rem;
+  width: min(13.5rem, calc(100vw - 1.5rem));
+  padding: 0.35rem;
+  border: 1px solid #e1e2e6;
+  border-radius: 0.9rem;
+  background: #ffffff;
+  box-shadow: 0 1rem 2.5rem rgb(20 21 25 / 18%);
+}
+
+.account-menu[hidden] {
+  display: none;
+}
+
+.account-menu-link {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #24262b;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 750;
+  text-align: left;
+  text-decoration: none;
+}
+
+.account-menu-link:hover,
+.account-menu-link[aria-current="page"] {
+  background: #fff0f1;
+  color: var(--torne-red-dark);
+}
+
+.account-menu-signout {
+  margin-top: 0.2rem;
+  border-top: 1px solid #ededf0;
+  color: var(--torne-red-dark);
 }
 
 .signout-link {
@@ -1786,7 +1863,12 @@ section[aria-labelledby="modules-title"] > h2 {
   inset: 0 0 0 47%;
   overflow: hidden;
   background:
-    linear-gradient(112deg, transparent 0 20%, rgb(207 18 31 / 93%) 20% 31%, transparent 31%),
+    linear-gradient(
+      112deg,
+      transparent 0 20%,
+      rgb(207 18 31 / 93%) 20% 31%,
+      transparent 31%
+    ),
     radial-gradient(ellipse at 75% 48%, rgb(252 58 63 / 82%), transparent 38%),
     linear-gradient(135deg, #292126 5%, #59151b 52%, #120f13 100%);
   clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%);
@@ -2321,12 +2403,12 @@ section[aria-labelledby="modules-title"] > h2 {
     gap: 0.2rem;
   }
 
-  .site-header-inner:has(.account-identity) {
+  .site-header-inner:has(.account-menu-wrap) {
     flex-wrap: wrap;
     padding: 0.55rem 0;
   }
 
-  .site-header-inner:has(.account-identity) .session-controls {
+  .site-header-inner:has(.account-menu-wrap) .session-controls {
     width: 100%;
     justify-content: space-between;
     gap: 0.35rem 0.55rem;
@@ -2338,8 +2420,18 @@ section[aria-labelledby="modules-title"] > h2 {
     font-size: 0.76rem;
   }
 
-  .account-identity {
-    max-width: 8rem;
+  .account-menu-wrap {
+    margin-left: auto;
+    max-width: clamp(7.5rem, calc(100vw - 12.5rem), 13rem);
+  }
+
+  .account-menu-trigger {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+
+  .account-menu-trigger strong {
+    font-size: 0.8rem;
   }
 
   .notification-popover {

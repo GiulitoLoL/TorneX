@@ -92,10 +92,25 @@ describe("Inicio de sesión en React", () => {
     const accountNav = within(
       screen.getByRole("navigation", { name: "Navegación principal" }),
     );
-    expect(await accountNav.findByText(account.nombre)).toBeInTheDocument();
+    const accountMenu = await accountNav.findByRole("button", {
+      name: `Menú de cuenta de ${account.nombre}`,
+    });
+    expect(accountMenu).toHaveAttribute("aria-expanded", "false");
+    expect(accountNav.queryByRole("link", { name: "Mis torneos" })).toBeNull();
+    await user.click(accountMenu);
+    expect(accountMenu).toHaveAttribute("aria-expanded", "true");
     expect(
       accountNav.getByRole("link", { name: "Mis torneos" }),
     ).toHaveAttribute("href", "/my-tournaments");
+    expect(
+      accountNav.getByRole("link", { name: "Mis equipos" }),
+    ).toHaveAttribute("href", "/my-teams");
+    expect(
+      accountNav.queryByRole("link", { name: "Administración" }),
+    ).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(accountMenu).toHaveAttribute("aria-expanded", "false");
+    expect(accountMenu).toHaveFocus();
     expect(window.sessionStorage.getItem(sessionKey)).toBe(token);
 
     page.unmount();
@@ -108,6 +123,11 @@ describe("Inicio de sesión en React", () => {
       ),
     ).toHaveLength(2);
 
+    await user.click(
+      screen.getByRole("button", {
+        name: `Menú de cuenta de ${account.nombre}`,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(
       await screen.findByRole("link", { name: "Iniciar sesión" }),
