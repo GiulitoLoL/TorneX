@@ -6,6 +6,7 @@ import {
   getTeamCreatorToken,
   useAuthSession,
 } from "./auth/auth-session";
+import AppVersionGate from "./components/AppVersionGate";
 import SessionBar from "./components/SessionBar";
 import AccountEmailLinkPage from "./pages/AccountEmailLinkPage";
 import AccountEmailRequestPage from "./pages/AccountEmailRequestPage";
@@ -31,7 +32,9 @@ export default function App() {
   return (
     <AuthProvider>
       <SessionBar />
-      <AppRoutes />
+      <AppVersionGate version={import.meta.env.VITE_APP_VERSION}>
+        <AppRoutes />
+      </AppVersionGate>
     </AuthProvider>
   );
 }

@@ -9,6 +9,12 @@
       "maxDuration": 60
     }
   },
+  "headers": [
+    {
+      "source": "/app-version.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",
