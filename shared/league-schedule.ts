@@ -16,7 +16,16 @@ export interface LeagueScheduleEntry extends MatchReference {
 export interface LeagueRescheduleDecision extends MatchReference {
   dateIndex: number;
   expectedRevision: number;
+  expectedDrawRevision?: number;
   reason: string;
+}
+
+export interface GroupScheduleEntry extends LeagueScheduleEntry {
+  groupIndex: number;
+}
+
+export interface GroupRescheduleDecision extends LeagueRescheduleDecision {
+  groupIndex: number;
 }
 
 type CalendarMatch = MatchReference & {

@@ -15,6 +15,8 @@ import type {
 import type {
   LeagueScheduleEntry,
   LeagueRescheduleDecision,
+  GroupRescheduleDecision,
+  GroupScheduleEntry,
 } from "../../../shared/league-schedule.ts";
 import type {
   GroupMatchDecision,
@@ -55,11 +57,22 @@ export type TournamentInitialDraw = {
     updatedBy: number;
     updatedAt: string;
   };
+  roundRobinAdjustment?: {
+    revision: number;
+    updatedBy: number;
+    updatedAt: string;
+  };
+  playoffAdjustment?: {
+    revision: number;
+    updatedBy?: number;
+    updatedAt?: string;
+  };
   results?: ScoredMatchResult[];
   leagueResults?: LeagueResult[];
   leagueSchedule?: LeagueScheduleEntry[];
   groupFixtures?: FixtureSection[][];
   groupResults?: GroupMatchResult[];
+  groupSchedule?: GroupScheduleEntry[];
   groupTieBreaks?: GroupTieBreak[];
   playoffSections?: FixtureSection[];
   swissTieBreaks?: SwissTieBreak[];
@@ -141,9 +154,43 @@ export function swapSwissOpening(
   );
 }
 
+export function swapRoundRobinPositions(
+  tournamentId: number,
+  entrantIds: [number, number],
+  expectedRevision: number,
+  token: string,
+) {
+  return swapOpeningPositions(
+    tournamentId,
+    "round-robin-positions",
+    entrantIds,
+    expectedRevision,
+    token,
+  );
+}
+
+export function swapPlayoffPositions(
+  tournamentId: number,
+  entrantIds: [number, number],
+  expectedRevision: number,
+  token: string,
+) {
+  return swapOpeningPositions(
+    tournamentId,
+    "playoff-positions",
+    entrantIds,
+    expectedRevision,
+    token,
+  );
+}
+
 function swapOpeningPositions(
   tournamentId: number,
-  endpoint: "knockout-seeds" | "swiss-opening",
+  endpoint:
+    | "knockout-seeds"
+    | "swiss-opening"
+    | "round-robin-positions"
+    | "playoff-positions",
   entrantIds: [number, number],
   expectedRevision: number,
   token: string,
@@ -206,6 +253,17 @@ export function rescheduleLeagueMatch(
   );
 }
 
+export function rescheduleGroupMatch(
+  tournamentId: number,
+  decision: GroupRescheduleDecision,
+  token: string,
+) {
+  return apiPatch<{ data: TournamentInitialDraw }, GroupRescheduleDecision>(
+    `/api/tournaments/${tournamentId}/draw/group-schedule`,
+    decision,
+    token,
+  );
+}
 export function updateSwissTieBreak(
   tournamentId: number,
   decision: SwissTieBreakDecision,

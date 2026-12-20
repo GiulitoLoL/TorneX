@@ -9,6 +9,7 @@ import {
   type LeagueResult,
   type LeagueResultDecision,
 } from "./league-results.js";
+import type { GroupScheduleEntry } from "./league-schedule.js";
 
 export interface GroupMatchResult extends LeagueResult {
   groupIndex: number;
@@ -45,6 +46,7 @@ export function groupLeague(
     sections: FixtureSection[];
     groupFixtures?: FixtureSection[][];
     groupResults?: GroupMatchResult[];
+    groupSchedule?: GroupScheduleEntry[];
   } & ({ teams: FixtureEntrant[] } | { participants: FixtureEntrant[] }),
   groupIndex: number,
 ) {
@@ -57,6 +59,9 @@ export function groupLeague(
     sections: draw.groupFixtures?.[groupIndex] ?? [],
     results: (draw.groupResults ?? []).filter(
       (result) => result.groupIndex === groupIndex,
+    ),
+    schedule: (draw.groupSchedule ?? []).filter(
+      (entry) => entry.groupIndex === groupIndex,
     ),
   };
 }

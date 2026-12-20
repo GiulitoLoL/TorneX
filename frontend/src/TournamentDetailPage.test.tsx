@@ -1263,17 +1263,17 @@ describe("TournamentDetailPage", () => {
     ).toBeDisabled();
   });
 
-  it("inicia el torneo por equipos y muestra el primer cruce guardado", async () => {
+  it("cierra las inscripciones de una Liga por equipos y muestra el calendario en preparación", async () => {
     const user = userEvent.setup();
     vi.mocked(getTournament).mockResolvedValueOnce({
       data: { ...tournament, status: "open" },
     });
     vi.mocked(getTournament).mockResolvedValue({
-      data: { ...tournament, status: "in_progress" },
+      data: { ...tournament, status: "preparing" },
     });
     vi.mocked(updateTournamentStatus).mockResolvedValue({
       message: "Estado del torneo actualizado correctamente",
-      data: { ...tournament, status: "in_progress" },
+      data: { ...tournament, status: "preparing" },
     });
     vi.mocked(getTournamentInitialDraw).mockResolvedValue({
       data: {
@@ -1308,32 +1308,28 @@ describe("TournamentDetailPage", () => {
     expect(getTournamentInitialDraw).not.toHaveBeenCalled();
 
     await user.click(
-      await screen.findByRole("button", { name: "Iniciar torneo y sortear" }),
+      await screen.findByRole("button", {
+        name: "Cerrar inscripciones y sortear",
+      }),
     );
 
     expect(updateTournamentStatus).toHaveBeenCalledWith(
       101,
-      "in_progress",
+      "preparing",
       testToken,
     );
-    expect(await within(summary).findByText("Halcones")).toBeInTheDocument();
-    expect(within(summary).getByText("Pumas")).toBeInTheDocument();
-    expect(within(summary).queryByText("Pase libre")).not.toBeInTheDocument();
-    expect(within(summary).queryByText("Lobos")).not.toBeInTheDocument();
-    expect(
-      Array.from(summary.querySelectorAll("time"), (date) => date.dateTime),
-    ).toEqual(["2026-11-05", "2026-12-10"]);
-    expect(
-      screen.queryByRole("region", { name: "Partidas" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Iniciar torneo y sortear" }),
-    ).not.toBeInTheDocument();
-
-    await user.click(within(summary).getByRole("heading", { level: 1 }));
     const board = within(
       await screen.findByRole("region", { name: "Partidas" }),
     );
+    expect(
+      await board.findByRole("heading", { name: "Preparar calendario" }),
+    ).toBeVisible();
+    expect(
+      board.queryByRole("button", { name: /^Cargar marcador/ }),
+    ).toBeNull();
+    expect(
+      board.getByRole("button", { name: "Confirmar calendario e iniciar" }),
+    ).toBeVisible();
     const table = await board.findByRole("table", {
       name: "Tabla de posiciones",
     });
@@ -1345,6 +1341,9 @@ describe("TournamentDetailPage", () => {
     );
     expect(fixtures.getAllByRole("listitem")).toHaveLength(1);
     expect(fixtures.getByRole("listitem")).toHaveTextContent(/Halcones.*Pumas/);
+    expect(
+      board.getByRole("button", { name: "Reprogramar Halcones contra Pumas" }),
+    ).toBeVisible();
   });
 
   it("muestra el avance de la llave y la lista del sorteo individual", async () => {

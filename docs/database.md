@@ -103,10 +103,10 @@ equipos o a inscripciones individuales del sorteo.
 
 | Formato | Datos guardados además de la distribución inicial |
 | --- | --- |
-| Liga | `leagueResults` con marcadores por fecha y cruce. |
+| Liga | `leagueResults` con marcadores por fecha y cruce, `leagueSchedule` con las jornadas reprogramadas y `roundRobinAdjustment` con la revisión de preparación. |
 | Eliminación simple y Gauntlet | `results` con el ganador, marcador y motivo de desempate cuando corresponde. |
 | Suizo | Las rondas que se habilitan, `results` y los desempates de la clasificación en `swissTieBreaks`. |
-| Grupos + Playoff | `groupResults`, `groupTieBreaks`, `playoffSections` y `results` de la llave. Las fechas de grupos se calculan a partir del sorteo. |
+| Grupos + Playoff | `groupResults`, `groupSchedule`, `groupTieBreaks`, `roundRobinAdjustment`, `playoffSections`, `playoffAdjustment` y `results` de la llave. Las fechas de grupos se calculan a partir del sorteo. |
 | Free-for-All | `freeForAllResult` con puntajes y ganador o el orden de las eliminaciones. Incluye la revisión para detectar cambios simultáneos. |
 
 Las posiciones y el avance de las llaves se calculan a partir de estos

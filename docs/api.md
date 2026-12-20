@@ -249,7 +249,7 @@ Free-for-All existente, omitir `freeForAllWinMethod` conserva su método.
 | Estado actual | Siguientes estados         |
 | ------------- | -------------------------- |
 | `draft`       | `open`, `cancelled`        |
-| `open`        | `preparing` en Eliminación simple y Gauntlet, `in_progress` en los formatos con inicio directo, o `cancelled` |
+| `open`        | `preparing` en Liga, Grupos + Playoff, Eliminación simple, Suizo y Gauntlet; `in_progress` en los formatos con inicio directo; o `cancelled` |
 | `preparing`   | `in_progress`, `cancelled` |
 | `in_progress` | `finished`, `cancelled`    |
 | `finished`    | Ninguno                    |
@@ -286,6 +286,21 @@ Free-for-All.
 Cada intercambio devuelve el sorteo actualizado. `knockoutAdjustment` registra
 `revision`, `updatedBy` y `updatedAt` del último ajuste manual. Una edición o
 confirmación con una revisión anterior devuelve `409`. Consultá la llave de nuevo.
+
+### Preparar Liga y Grupos + Playoff
+
+1. Enviá `{"status":"preparing"}` a la ruta de estado para cerrar las inscripciones y guardar el sorteo.
+2. Con `PATCH /api/tournaments/:id/draw/round-robin-positions`, enviá
+   `{"entrantIds":[21,22],"expectedRevision":0}`. En Liga, los dos inscritos intercambian
+   todas sus posiciones del fixture. En Grupos + Playoff, intercambian sus posiciones
+   dentro de un grupo o entre grupos, manteniendo los cupos. Cada pareja del mismo
+   grupo o liga sigue teniendo un único cruce. Las jornadas ya asignadas conservan
+   su posición en el calendario.
+3. Reprogramá los cruces pendientes desde el calendario si hace falta.
+4. Confirmá el inicio con `{"status":"in_progress","expectedDrawRevision":1}`.
+   Tomá la revisión vigente de `roundRobinAdjustment.revision` (inicialmente 0).
+   Cada intercambio o reprogramación durante la preparación incrementa esa revisión.
+   Los marcadores se habilitan al iniciar y los intercambios de integrantes quedan bloqueados.
 
 ### Consultar el sorteo inicial
 
@@ -494,7 +509,7 @@ del torneo y se bloquean los cambios de marcadores.
 `PATCH /api/tournaments/:id/draw/league-schedule`
 
 El organizador a cargo o un administrador puede mover una partida pendiente a
-otra jornada de la misma Liga en curso. `roundIndex` y `matchIndex` identifican
+otra jornada de la misma Liga en preparación o en curso. `roundIndex` y `matchIndex` identifican
 el cruce en el sorteo original. `dateIndex` indica la jornada de destino, desde
 cero. Usá la longitud de `sections` para la fecha de recuperación.
 
@@ -506,6 +521,18 @@ La primera reprogramación usa `expectedRevision: 0`. Para un cambio posterior
 usá la revisión de esa partida en `data.leagueSchedule`. La API devuelve
 `409` si la revisión quedó desactualizada o ya hay un resultado. Los pases
 libres carecen de partido para reprogramar.
+
+Durante la preparación, agregá `expectedDrawRevision` con la revisión vigente de
+`roundRobinAdjustment` para evitar modificar un cruce que haya cambiado de integrantes.
+
+### Reprogramar una partida de grupos
+
+`PATCH /api/tournaments/:id/draw/group-schedule`
+
+Usa el mismo cuerpo que la reprogramación de Liga con un `groupIndex` adicional.
+Las jornadas y la fecha de recuperación pertenecen al grupo elegido. Los cambios
+se guardan en `data.groupSchedule` y se pueden realizar durante la preparación
+o en curso mientras el cruce esté pendiente.
 
 El calendario mantiene los cruces y las referencias que usan los marcadores y las
 posiciones. Una jornada puede contener más de un cruce del mismo participante.
@@ -546,6 +573,12 @@ La respuesta guarda `data.playoffSections` y `data.groupTieBreaks`. Con dos
 grupos y cuatro cupos, el primero de cada grupo cruza con el segundo del otro.
 Cualquier corrección de grupos invalida la llave pendiente. Una vez jugado
 un cruce de playoff, primero hay que deshacer los resultados de la llave.
+
+Antes de cargar resultados del playoff, el organizador o administrador puede
+intercambiar dos clasificados con `PATCH /api/tournaments/:id/draw/playoff-positions`.
+Enviá `{"entrantIds":[21,22],"expectedRevision":1}` con la revisión vigente
+de `playoffAdjustment` (0 para una llave anterior al ajuste). Solo se admiten
+IDs presentes en la llave. La clasificación de grupos se conserva.
 Para avanzar el playoff se usa `/draw/results`. El cierre requiere un
 ganador en la final. Ambos cambios requieren permiso de gestión del torneo.
 

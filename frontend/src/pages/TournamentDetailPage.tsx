@@ -342,9 +342,13 @@ export default function TournamentDetailPage() {
     state.tournament.status !== "open";
   const preparesDraw =
     state.status === "success" &&
-    ["single_elimination", "gauntlet", "swiss"].includes(
-      state.tournament.modality,
-    );
+    [
+      "single_elimination",
+      "gauntlet",
+      "swiss",
+      "league",
+      "groups_playoff",
+    ].includes(state.tournament.modality);
   const { state: drawState } = useTournamentDraw(
     hasDraw ? tournamentId : undefined,
     viewToken,
@@ -654,7 +658,7 @@ export default function TournamentDetailPage() {
             : nextStatus === "open"
               ? "No se pudieron abrir las inscripciones."
               : nextStatus === "preparing"
-                ? "No se pudo preparar la llave."
+                ? "No se pudo preparar el torneo."
                 : "No se pudo iniciar el torneo.",
       });
     } finally {
@@ -903,7 +907,11 @@ export default function TournamentDetailPage() {
                     ? "Preparar duelo inicial"
                     : state.tournament.modality === "swiss"
                       ? "Preparar primera ronda"
-                      : "Preparar llave"}
+                      : state.tournament.modality === "league"
+                        ? "Preparar calendario"
+                        : state.tournament.modality === "groups_playoff"
+                          ? "Preparar grupos"
+                          : "Preparar llave"}
                 </Link>
               )}
               <button

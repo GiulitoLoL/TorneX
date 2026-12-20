@@ -47,6 +47,12 @@ Facade, Observer, Strategy o Command.
   intercambia dos posiciones de la llave ya guardada. La confirmación comprueba
   la revisión para evitar que se inicie con un cambio que el organizador
   todavía no revisó.
+  Liga y Grupos + Playoff reutilizan ese intercambio de posiciones bajo la
+  misma transacción. La Strategy sigue generando los cruces obligatorios.
+  El servicio [de calendario](../backend/services/league-results.service.js)
+  conserva las referencias de las partidas y valida las revisiones antes de
+  reprogramarlas. La misma lógica se usa en cada grupo, y la llave del playoff
+  acepta intercambios entre clasificados mientras carezca de resultados.
   En Gauntlet se conserva el sorteo inicial de la estrategia como opción por
   defecto. El [ajuste de desafiantes](../backend/services/gauntlet-order.service.js)
   actualiza el orden pendiente dentro de la transacción del torneo. Así el

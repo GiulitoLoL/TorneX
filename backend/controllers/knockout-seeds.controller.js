@@ -3,6 +3,8 @@ import { z } from "zod";
 import { tournamentIdSchema } from "../schemas/tournament.schema.js";
 import {
   swapKnockoutSeeds,
+  swapRoundRobinPositions,
+  swapPlayoffPositions,
   swapSwissOpening,
 } from "../services/knockout-seeds.service.js";
 
@@ -16,18 +18,21 @@ const decisionSchema = z.strictObject({
 
 export const swapKnockoutSeedsHandler = openingSwapHandler(swapKnockoutSeeds);
 export const swapSwissOpeningHandler = openingSwapHandler(swapSwissOpening);
+export const swapRoundRobinPositionsHandler = openingSwapHandler(
+  swapRoundRobinPositions,
+);
+export const swapPlayoffPositionsHandler =
+  openingSwapHandler(swapPlayoffPositions);
 
 function openingSwapHandler(swap) {
   return async (request, response) => {
     const id = tournamentIdSchema.safeParse(request.params.id);
     const decision = decisionSchema.safeParse(request.body);
     if (!id.success || !decision.success) {
-      return response
-        .status(400)
-        .json({
-          message:
-            "Elegí dos participantes distintos e indicá la revisión del sorteo",
-        });
+      return response.status(400).json({
+        message:
+          "Elegí dos participantes distintos e indicá la revisión del sorteo",
+      });
     }
 
     try {

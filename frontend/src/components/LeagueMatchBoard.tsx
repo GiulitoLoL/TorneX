@@ -24,7 +24,7 @@ import { ApiError } from "../api/client";
 import MatchActionDialog from "./MatchActionDialog";
 
 export interface LeagueBoardActions {
-  saveResult: (decision: LeagueResultDecision) => Promise<void>;
+  saveResult?: (decision: LeagueResultDecision) => Promise<void>;
   reschedule?: (decision: LeagueRescheduleDecision) => Promise<void>;
   finish?: () => Promise<void>;
   refresh: () => void;
@@ -40,7 +40,7 @@ type MatchAction =
       right: string;
     } & (
       | { kind: "score" | "undo"; score: LeagueScore | null }
-      | { kind: "reschedule"; revision: number }
+      | { kind: "reschedule"; revision: number; drawRevision?: number }
     ));
 
 export default function LeagueMatchBoard({
@@ -51,6 +51,7 @@ export default function LeagueMatchBoard({
   teamTournament,
   caption,
   actions,
+  drawRevision,
   finished = false,
 }: {
   entrants: FixtureEntrant[];
@@ -60,6 +61,7 @@ export default function LeagueMatchBoard({
   teamTournament: boolean;
   caption?: string;
   actions?: LeagueBoardActions;
+  drawRevision?: number;
   finished?: boolean;
 }) {
   const dateSelectId = useId();
@@ -120,11 +122,19 @@ export default function LeagueMatchBoard({
           matchIndex: action.matchIndex,
           dateIndex,
           expectedRevision: action.revision,
-          reason: String(form.get("reason") ?? "").trim(),
+          ...(action.drawRevision !== undefined
+            ? { expectedDrawRevision: action.drawRevision }
+            : {}),
+          reason:
+            String(form.get("reason") ?? "").trim() ||
+            (action.drawRevision !== undefined
+              ? "Ajuste durante la preparación"
+              : ""),
         });
         setSelectedDate(dateIndex);
         setNotice(`Partida reprogramada · ${destinations[dateIndex].title}.`);
       } else {
+        if (!actions.saveResult) return;
         const score: LeagueScore | null =
           action.kind === "undo"
             ? null
@@ -274,24 +284,26 @@ export default function LeagueMatchBoard({
                       )}
                       {actions && (
                         <div className="match-fixture-actions">
-                          <button
-                            className="inline-action"
-                            type="button"
-                            aria-label={`${score ? "Editar marcador" : "Cargar marcador"} de ${left} contra ${right}`}
-                            onClick={() =>
-                              startAction({
-                                kind: "score",
-                                roundIndex,
-                                matchIndex,
-                                dateIndex,
-                                left,
-                                right,
-                                score,
-                              })
-                            }
-                          >
-                            {score ? "Editar marcador" : "Cargar marcador"}
-                          </button>
+                          {actions.saveResult && (
+                            <button
+                              className="inline-action"
+                              type="button"
+                              aria-label={`${score ? "Editar marcador" : "Cargar marcador"} de ${left} contra ${right}`}
+                              onClick={() =>
+                                startAction({
+                                  kind: "score",
+                                  roundIndex,
+                                  matchIndex,
+                                  dateIndex,
+                                  left,
+                                  right,
+                                  score,
+                                })
+                              }
+                            >
+                              {score ? "Editar marcador" : "Cargar marcador"}
+                            </button>
+                          )}
                           {!score && actions.reschedule && (
                             <button
                               className="inline-action"
@@ -306,13 +318,14 @@ export default function LeagueMatchBoard({
                                   left,
                                   right,
                                   revision: adjustment?.revision ?? 0,
+                                  drawRevision,
                                 })
                               }
                             >
                               Reprogramar
                             </button>
                           )}
-                          {score && (
+                          {score && actions.saveResult && (
                             <button
                               className="inline-action"
                               type="button"
@@ -431,10 +444,12 @@ export default function LeagueMatchBoard({
                   </select>
                 </label>
                 <label className="filter-field">
-                  Motivo del cambio
+                  {action.drawRevision !== undefined
+                    ? "Motivo del cambio (opcional)"
+                    : "Motivo del cambio"}
                   <textarea
                     name="reason"
-                    required
+                    required={action.drawRevision === undefined}
                     maxLength={LEAGUE_RESCHEDULE_REASON_LIMIT}
                     rows={3}
                     disabled={busy}

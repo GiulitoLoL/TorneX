@@ -7,9 +7,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../app.js";
 import Tournament from "../models/Tournament.js";
 import Role from "../models/role.js";
-import { swapKnockoutSeeds } from "../services/knockout-seeds.service.js";
+import {
+  swapKnockoutSeeds,
+  swapRoundRobinPositions,
+  swapPlayoffPositions,
+} from "../services/knockout-seeds.service.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
-import { setLeagueResult } from "../services/league-results.service.js";
+import {
+  setLeagueResult,
+  rescheduleGroupMatch,
+} from "../services/league-results.service.js";
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import {
   createTournament,
@@ -30,10 +37,14 @@ vi.mock("../services/tournament-match-results.service.js", () => ({
 vi.mock("../services/knockout-seeds.service.js", () => ({
   swapKnockoutSeeds: vi.fn(),
   swapSwissOpening: vi.fn(),
+  swapRoundRobinPositions: vi.fn(),
+  swapPlayoffPositions: vi.fn(),
 }));
 
 vi.mock("../services/league-results.service.js", () => ({
   setLeagueResult: vi.fn(),
+  rescheduleGroupMatch: vi.fn(),
+  rescheduleLeagueMatch: vi.fn(),
 }));
 
 vi.mock("../services/swiss-tie-breaks.service.js", () => ({
@@ -990,6 +1001,55 @@ describe("PATCH /api/tournaments/:id/draw/knockout-seeds", () => {
       ).status,
     ).toBe(400);
     expect(swapKnockoutSeeds).not.toHaveBeenCalled();
+  });
+});
+
+describe("ajustes de Liga y Grupos + Playoff", () => {
+  it.each([
+    ["round-robin-positions", swapRoundRobinPositions],
+    ["playoff-positions", swapPlayoffPositions],
+  ])("valida y autoriza el intercambio de %s", async (endpoint, swap) => {
+    const url = `/api/tournaments/101/draw/${endpoint}`;
+    const decision = { entrantIds: [21, 22], expectedRevision: 0 };
+    swap.mockResolvedValue({
+      outcome: "updated",
+      data: { format: "groups_playoff" },
+    });
+    await expect(
+      authenticatedRequest().patch(url).send(decision),
+    ).resolves.toMatchObject({ status: 200 });
+    expect(swap).toHaveBeenCalledWith(101, decision, 1);
+    await expect(
+      authenticatedRequest()
+        .patch(url)
+        .send({ ...decision, entrantIds: [21, 21] }),
+    ).resolves.toMatchObject({ status: 400 });
+  });
+
+  it("recibe la jornada y la revisión del sorteo para un cruce de grupo", async () => {
+    const decision = {
+      groupIndex: 1,
+      roundIndex: 0,
+      matchIndex: 0,
+      dateIndex: 1,
+      expectedRevision: 0,
+      expectedDrawRevision: 2,
+      reason: "Orden acordado",
+    };
+    rescheduleGroupMatch.mockResolvedValue({
+      outcome: "updated",
+      data: { format: "groups_playoff" },
+    });
+    const url = "/api/tournaments/101/draw/group-schedule";
+    await expect(
+      authenticatedRequest().patch(url).send(decision),
+    ).resolves.toMatchObject({ status: 200 });
+    expect(rescheduleGroupMatch).toHaveBeenCalledWith(101, decision, 1);
+    await expect(
+      authenticatedRequest()
+        .patch(url)
+        .send({ ...decision, groupIndex: -1 }),
+    ).resolves.toMatchObject({ status: 400 });
   });
 });
 

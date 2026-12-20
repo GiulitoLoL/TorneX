@@ -7,14 +7,16 @@ import {
   type PlayoffDecision,
 } from "../../../shared/groups-playoff.ts";
 import { MAX_TIE_BREAK_REASON_LENGTH } from "../../../shared/scored-match.ts";
+import type { GroupRescheduleDecision } from "../../../shared/league-schedule.ts";
 import { ApiError } from "../api/client";
 import type { TournamentInitialDraw } from "../api/matches.api";
 import LeagueMatchBoard from "./LeagueMatchBoard";
 import MatchActionDialog from "./MatchActionDialog";
 
 export interface GroupStageActions {
-  saveResult: (decision: GroupMatchDecision) => Promise<void>;
-  generatePlayoff: (decision: PlayoffDecision) => Promise<void>;
+  saveResult?: (decision: GroupMatchDecision) => Promise<void>;
+  generatePlayoff?: (decision: PlayoffDecision) => Promise<void>;
+  reschedule?: (decision: GroupRescheduleDecision) => Promise<void>;
   refresh: () => void;
 }
 
@@ -22,10 +24,12 @@ export default function GroupStage({
   draw,
   spots,
   actions,
+  drawRevision,
 }: {
   draw: TournamentInitialDraw;
   spots: number;
   actions?: GroupStageActions;
+  drawRevision?: number;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,10 +43,12 @@ export default function GroupStage({
   );
   const ready = plans.every((plan) => plan !== null);
   const hasPlayoffResults = Boolean(draw.results?.length);
+  const saveResult = actions?.saveResult;
+  const reschedule = actions?.reschedule;
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!actions || busy || !ready) return;
+    if (!actions?.generatePlayoff || busy || !ready) return;
     const form = new FormData(event.currentTarget);
     const tieBreaks = plans.flatMap((plan, groupIndex) =>
       plan?.available
@@ -96,11 +102,16 @@ export default function GroupStage({
               {...group}
               caption={group.title}
               teamTournament={"teams" in draw}
+              drawRevision={drawRevision}
               actions={
                 actions && !hasPlayoffResults
                   ? {
-                      saveResult: (decision) =>
-                        actions.saveResult({ ...decision, groupIndex }),
+                      saveResult: saveResult
+                        ? (decision) => saveResult({ ...decision, groupIndex })
+                        : undefined,
+                      reschedule: reschedule
+                        ? (decision) => reschedule({ ...decision, groupIndex })
+                        : undefined,
                       refresh: actions.refresh,
                     }
                   : undefined
@@ -131,7 +142,7 @@ export default function GroupStage({
           Para corregir los grupos, primero deshacé los resultados del playoff.
         </p>
       )}
-      {actions && ready && !draw.playoffSections && (
+      {actions?.generatePlayoff && ready && !draw.playoffSections && (
         <div className="match-fixture-actions">
           <button
             className="primary-button"
