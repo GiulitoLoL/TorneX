@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -328,12 +328,18 @@ export default function TournamentDetailPage() {
   const token =
     state.status === "success" &&
     !state.tournament.isArchived &&
+    !state.tournament.viewerIsParticipating &&
     session.status === "signedIn" &&
     (session.user.role === "administrador" ||
       (session.user.role === "organizador" &&
         state.tournament.organizerAccountId === session.user.idUsuario))
       ? viewToken
       : undefined;
+  const participatingAdministrator =
+    isAdministrator &&
+    state.status === "success" &&
+    state.tournament.viewerIsParticipating === true;
+  const reportToken = participatingAdministrator ? viewToken : token;
 
   const hasDraw =
     state.status === "success" &&
@@ -374,6 +380,10 @@ export default function TournamentDetailPage() {
           tournament: response.data,
         });
         setForm(toFormData(response.data));
+        if (response.data.viewerIsParticipating) {
+          setIsEditing(false);
+          setShowDeleteConfirmation(false);
+        }
       })
       .catch((error: unknown) => {
         if (!active) {
@@ -678,8 +688,32 @@ export default function TournamentDetailPage() {
     setNotice({ type: "success", message: response.message });
   }
 
+  const handleViewerParticipation = useCallback(
+    (registered: boolean) => {
+      if (!isAdministrator) return;
+      if (registered) {
+        setIsEditing(false);
+        setShowDeleteConfirmation(false);
+      }
+      setResult((current) =>
+        current.status === "success" &&
+        current.requestKey === requestKey &&
+        current.tournament.viewerIsParticipating !== registered
+          ? {
+              ...current,
+              tournament: {
+                ...current.tournament,
+                viewerIsParticipating: registered,
+              },
+            }
+          : current,
+      );
+    },
+    [isAdministrator, requestKey],
+  );
+
   async function handleReportDownload() {
-    if (!token || state.status !== "success") {
+    if (!reportToken || state.status !== "success") {
       return;
     }
 
@@ -687,7 +721,7 @@ export default function TournamentDetailPage() {
     setNotice(null);
 
     try {
-      const report = await downloadTournamentReport(tournamentId, token);
+      const report = await downloadTournamentReport(tournamentId, reportToken);
       const url = URL.createObjectURL(report);
       const link = document.createElement("a");
       const date = new Date().toISOString().slice(0, 10);
@@ -797,13 +831,20 @@ export default function TournamentDetailPage() {
                 </>
               )}
             </dl>
-            <div className="detail-actions tournament-management-actions">
-              <TournamentArchiveAction
-                tournament={tournament}
-                token={viewToken}
-                onUpdated={handleTournamentChange}
-              />
-            </div>
+            {!participatingAdministrator ? (
+              <div className="detail-actions tournament-management-actions">
+                <TournamentArchiveAction
+                  tournament={tournament}
+                  token={viewToken}
+                  onUpdated={handleTournamentChange}
+                />
+              </div>
+            ) : (
+              <p>
+                Participaste en este torneo. Otro administrador puede
+                restaurarlo.
+              </p>
+            )}
           </section>
         ) : (
           <p className="feedback-message feedback-error" role="alert">
@@ -865,6 +906,30 @@ export default function TournamentDetailPage() {
               }
             />
           )}
+
+          {participatingAdministrator && !isEditing && (
+            <div className="detail-rule-note">
+              Estás inscrito en este torneo. Otro administrador u organizador a
+              cargo debe gestionarlo.
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void handleReportDownload()}
+                disabled={isExporting}
+              >
+                {isExporting ? "Generando…" : "Exportar reporte"}
+              </button>
+            </div>
+          )}
+          {isAdministrator &&
+            !participatingAdministrator &&
+            !isEditing &&
+            state.tournament.status === "open" && (
+              <p className="detail-rule-note">
+                Si te inscribís como jugador o integrás un plantel, la gestión
+                de este torneo quedará a cargo de otra cuenta habilitada.
+              </p>
+            )}
 
           {token &&
             !isEditing &&
@@ -1444,20 +1509,33 @@ export default function TournamentDetailPage() {
             </form>
           )}
 
-          {token && !isEditing && state.tournament.isTeamTournament && (
-            <TournamentRegistrationsPanel
-              token={token}
-              tournamentId={tournamentId}
-              tournamentStatus={state.tournament.status}
-              maxParticipants={state.tournament.maxParticipants}
-              minTeamMembers={state.tournament.minTeamMembers}
-              maxTeamMembers={state.tournament.maxTeamMembers}
-              isOpening={pendingStatus === "open"}
-              onOpenRegistrations={() => handleStatusChange("open")}
-            />
-          )}
+          {viewToken &&
+            (token || participatingAdministrator) &&
+            !isEditing &&
+            state.tournament.isTeamTournament && (
+              <TournamentRegistrationsPanel
+                token={viewToken}
+                canManage={Boolean(token)}
+                onRosterRegistered={(memberIds) => {
+                  if (
+                    session.status === "signedIn" &&
+                    memberIds.includes(session.user.idUsuario)
+                  ) {
+                    handleViewerParticipation(true);
+                  }
+                }}
+                tournamentId={tournamentId}
+                tournamentStatus={state.tournament.status}
+                maxParticipants={state.tournament.maxParticipants}
+                minTeamMembers={state.tournament.minTeamMembers}
+                maxTeamMembers={state.tournament.maxTeamMembers}
+                isOpening={pendingStatus === "open"}
+                onOpenRegistrations={() => handleStatusChange("open")}
+              />
+            )}
 
           {!token &&
+            !participatingAdministrator &&
             !isEditing &&
             state.tournament.isTeamTournament &&
             draw &&
@@ -1483,8 +1561,10 @@ export default function TournamentDetailPage() {
               canManage={Boolean(token)}
               canRegister={
                 session.status === "signedIn" &&
-                session.user.role === "participante"
+                (session.user.role === "participante" ||
+                  session.user.role === "administrador")
               }
+              onRegistrationChanged={handleViewerParticipation}
               drawnParticipants={
                 draw && "participants" in draw ? draw.participants : undefined
               }

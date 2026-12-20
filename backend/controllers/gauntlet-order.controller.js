@@ -37,6 +37,8 @@ export async function changeGauntletOrderHandler(request, response) {
       order.data,
       response.locals.authUser.idUsuario,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
     if (result.outcome === "not_found")
       return response.status(404).json({ message: "Torneo no encontrado" });
     if (result.outcome === "conflict")

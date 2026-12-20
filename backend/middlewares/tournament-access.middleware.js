@@ -1,12 +1,24 @@
 import Tournament from "../models/Tournament.js";
 import { tournamentIdSchema } from "../schemas/tournament.schema.js";
 import { publicTournamentStatuses } from "../services/tournaments.service.js";
+import { runTournamentAdministratorWrite } from "../services/tournament-participation.service.js";
 import { requireCompetitionManager } from "./competition-access.middleware.js";
+
+export function tournamentAdministratorWrite(_request, response, next) {
+  return runTournamentAdministratorWrite(
+    response.locals.authUser.idUsuario,
+    next,
+  );
+}
 
 export const requireTournamentManager = [
   ...requireCompetitionManager,
   async (request, response, next) => {
-    if (response.locals.authRole === "administrador") return next();
+    if (response.locals.authRole === "administrador") {
+      return ["GET", "HEAD"].includes(request.method)
+        ? next()
+        : tournamentAdministratorWrite(request, response, next);
+    }
 
     const id = tournamentIdSchema.safeParse(
       request.params.tournamentId ?? request.params.id,

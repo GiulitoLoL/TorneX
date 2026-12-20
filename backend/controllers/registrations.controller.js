@@ -39,6 +39,8 @@ export async function createRegistrationHandler(request, response) {
       dataValidation.data.teamId,
       dataValidation.data.memberIds,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
 
     if (result.outcome === "tournament_not_found") {
       return response.status(404).json({ message: "Torneo no encontrado" });
@@ -120,6 +122,8 @@ export async function withdrawRegistrationHandler(request, response) {
       tournamentIdValidation.data,
       teamIdValidation.data,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
 
     if (result.outcome === "tournament_not_found") {
       return response.status(404).json({ message: "Torneo no encontrado" });

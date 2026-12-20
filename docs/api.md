@@ -71,6 +71,16 @@ cambios de estado, la eliminación, el reporte y las inscripciones requieren ser
 organizador del torneo o administrador. Las operaciones protegidas requieren
 `Authorization: Bearer <token>`.
 
+Una cuenta administradora puede inscribirse en un torneo individual o integrar
+el plantel inscrito de un equipo. Mientras tenga una inscripción activa, las
+operaciones de gestión sobre ese torneo responden `403 Forbidden`, incluidos
+los cambios de estado, ajustes de cruces, resultados, inscripciones, retiros y
+restauraciones. Conserva acceso de lectura y los permisos sobre otros torneos.
+El detalle solicitado con una sesión de administrador devuelve
+`data.viewerIsParticipating`, que indica si la cuenta tiene participación activa.
+Retirar la inscripción individual mientras está abierta libera la restricción;
+en torneos por equipos se considera el plantel guardado en la inscripción activa.
+
 ### Listar
 
 `GET /api/tournaments`
@@ -1008,7 +1018,7 @@ con la cuenta administradora para habilitar otras cuentas del equipo.
 | Método y ruta | Acceso y respuesta |
 | --- | --- |
 | `GET /api/tournaments/:id/individual-registrations` | Con la visibilidad del detalle. Devuelve `data.count` y `data.isRegistered`. El organizador a cargo y los administradores reciben también `data.participants` con el ID de inscripción y el nombre. |
-| `PUT /api/tournaments/:id/individual-registrations/me` | Una cuenta con rol `participante` se inscribe a sí misma. El cuerpo puede quedar vacío. Devuelve el conteo y el estado de la inscripción. |
+| `PUT /api/tournaments/:id/individual-registrations/me` | Una cuenta con rol `participante` o `administrador` se inscribe a sí misma. El cuerpo puede quedar vacío. Devuelve el conteo y el estado de la inscripción. |
 | `DELETE /api/tournaments/:id/individual-registrations/me` | Una cuenta autenticada retira su propia inscripción. Devuelve el nuevo conteo y el estado de la inscripción. |
 
 Las escrituras son idempotentes. Solo se aceptan mientras el torneo individual

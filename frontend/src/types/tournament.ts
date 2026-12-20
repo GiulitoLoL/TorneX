@@ -47,6 +47,7 @@ export interface Tournament {
   organizerId: EntityId;
   organizerAccountId?: EntityId | null;
   organizerName?: string | null;
+  viewerIsParticipating?: boolean;
   isArchived?: boolean;
   archiveRecord?: TournamentArchiveRecord | null;
   createdAt: string;

@@ -344,6 +344,7 @@ export default function TournamentMatchesLive({
   const { id, modality, status } = tournament;
   const { session } = useAuthSession();
   const managerToken =
+    !tournament.viewerIsParticipating &&
     (status === "in_progress" || status === "preparing") &&
     (modality === "single_elimination" ||
       modality === "league" ||
@@ -371,6 +372,12 @@ export default function TournamentMatchesLive({
           </span>
         </div>
       </div>
+      {tournament.viewerIsParticipating && (
+        <p className="detail-rule-note">
+          Participás en este torneo. Otro gestor habilitado registra los
+          resultados.
+        </p>
+      )}
       {hasDraw ? (
         <InitialDrawView
           key={id}

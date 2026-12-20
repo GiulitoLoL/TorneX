@@ -7,6 +7,7 @@ import Tournament from "../models/Tournament.js";
 import TournamentRegistration from "../models/TournamentRegistration.js";
 import TournamentRegistrationMember from "../models/TournamentRegistrationMember.js";
 import { getUserNamesByIds } from "./user-names.service.js";
+import { checkTournamentAdministratorWrite } from "./tournament-participation.service.js";
 
 export function registerTeamInTournament(tournamentId, teamId, memberIds) {
   return database.transaction(async (transaction) => {
@@ -18,6 +19,11 @@ export function registerTeamInTournament(tournamentId, teamId, memberIds) {
     if (!tournament) {
       return { outcome: "tournament_not_found" };
     }
+    const denied = await checkTournamentAdministratorWrite(
+      tournament,
+      transaction,
+    );
+    if (denied) return denied;
 
     if (tournament.status !== "open") {
       return { outcome: "tournament_not_open" };
@@ -122,7 +128,7 @@ export function registerTeamInTournament(tournamentId, teamId, memberIds) {
 export function withdrawTeamFromTournament(tournamentId, teamId) {
   return database.transaction(async (transaction) => {
     const tournament = await Tournament.findByPk(tournamentId, {
-      attributes: ["id", "status"],
+      attributes: ["id", "status", "isTeamTournament"],
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
@@ -130,6 +136,11 @@ export function withdrawTeamFromTournament(tournamentId, teamId) {
     if (!tournament) {
       return { outcome: "tournament_not_found" };
     }
+    const denied = await checkTournamentAdministratorWrite(
+      tournament,
+      transaction,
+    );
+    if (denied) return denied;
 
     if (tournament.status !== "open") {
       return { outcome: "tournament_not_open" };

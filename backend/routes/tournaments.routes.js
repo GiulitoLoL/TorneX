@@ -53,7 +53,10 @@ import {
   requireCompetitionManager,
   requireTournamentParticipant,
 } from "../middlewares/competition-access.middleware.js";
-import { requireTournamentManager } from "../middlewares/tournament-access.middleware.js";
+import {
+  requireTournamentManager,
+  tournamentAdministratorWrite,
+} from "../middlewares/tournament-access.middleware.js";
 
 const tournamentsRouter = Router();
 
@@ -215,6 +218,7 @@ tournamentsRouter.patch(
   "/:id/archive",
   requireSession,
   requireAdministrator,
+  tournamentAdministratorWrite,
   updateTournamentArchiveHandler,
 );
 tournamentsRouter.delete(

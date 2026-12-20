@@ -1241,6 +1241,78 @@ describe("TournamentDetailPage", () => {
     expect(await screen.findByText("2 / 16")).toBeInTheDocument();
   });
 
+  it("bloquea la gestión de un administrador al inscribirse y la recupera al cancelar", async () => {
+    testRole.value = "administrador";
+    const user = userEvent.setup();
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        status: "open",
+        isTeamTournament: false,
+        viewerIsParticipating: false,
+      },
+    });
+    vi.mocked(getIndividualRegistrations).mockResolvedValue({
+      data: { count: 2, isRegistered: false },
+    });
+    vi.mocked(setIndividualRegistration)
+      .mockResolvedValueOnce({ data: { count: 3, isRegistered: true } })
+      .mockResolvedValueOnce({ data: { count: 2, isRegistered: false } });
+    renderPage();
+    expect(
+      await screen.findByRole("button", { name: "Editar torneo" }),
+    ).toBeVisible();
+    await user.click(
+      await screen.findByRole("button", { name: "Inscribirme" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Cancelar mi inscripción" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Editar torneo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Retirar torneo" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Cerrar inscripciones y sortear" }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Cancelar mi inscripción" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Editar torneo" }),
+    ).toBeVisible();
+  });
+
+  it("muestra el tablero sin acciones de marcador para un administrador inscrito", async () => {
+    testRole.value = "administrador";
+    vi.mocked(getTournament).mockResolvedValue({
+      data: {
+        ...tournament,
+        status: "in_progress",
+        viewerIsParticipating: true,
+      },
+    });
+    vi.mocked(getTournamentInitialDraw).mockResolvedValue({
+      data: {
+        format: "league",
+        teams: [
+          { id: 1, name: "Halcones" },
+          { id: 2, name: "Pumas" },
+        ],
+        sections: [
+          { title: "Fecha 1", slots: [{ kind: "match", teamIds: [1, 2] }] },
+        ],
+        createdAt: tournament.createdAt,
+      },
+    });
+    renderPage("/tournaments/101/matches");
+    expect(
+      await screen.findByRole("table", { name: "Tabla de posiciones" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Cargar marcador/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Reprogramar/ })).toBeNull();
+  });
+
   it("abre las inscripciones desde el detalle del torneo", async () => {
     const user = userEvent.setup();
     const openTournament = { ...tournament, status: "open" as const };
@@ -1856,55 +1928,72 @@ describe("TournamentDetailPage", () => {
     }
   });
 
-  it("inscribe un equipo disponible y actualiza el listado", async () => {
-    const user = userEvent.setup();
-    vi.mocked(getTournament).mockResolvedValue({
-      data: { ...tournament, status: "open" },
-    });
-    vi.mocked(listTeams).mockResolvedValue({
-      data: [
-        {
-          id: 201,
-          name: "Los Halcones",
-          description: null,
-          captainId: 1,
-          createdAt: "2026-10-30T10:00:00.000Z",
-          updatedAt: "2026-10-30T10:00:00.000Z",
+  it.each(["organizador", "administrador"] as const)(
+    "inscribe un equipo disponible como %s y actualiza el listado",
+    async (role) => {
+      testRole.value = role;
+      const user = userEvent.setup();
+      vi.mocked(getTournament).mockResolvedValue({
+        data: { ...tournament, status: "open" },
+      });
+      vi.mocked(listTeams).mockResolvedValue({
+        data: [
+          {
+            id: 201,
+            name: "Los Halcones",
+            description: null,
+            captainId: 1,
+            createdAt: "2026-10-30T10:00:00.000Z",
+            updatedAt: "2026-10-30T10:00:00.000Z",
+          },
+        ],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      });
+      vi.mocked(registerTeamInTournament).mockResolvedValue({
+        message: "Equipo inscrito correctamente",
+        data: {
+          id: 301,
+          tournamentId: 101,
+          teamId: 201,
+          status: "registered",
+          createdAt: "2026-10-30T12:00:00.000Z",
+          updatedAt: "2026-10-30T12:00:00.000Z",
         },
-      ],
-      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
-    });
-    vi.mocked(registerTeamInTournament).mockResolvedValue({
-      message: "Equipo inscrito correctamente",
-      data: {
-        id: 301,
-        tournamentId: 101,
-        teamId: 201,
-        status: "registered",
-        createdAt: "2026-10-30T12:00:00.000Z",
-        updatedAt: "2026-10-30T12:00:00.000Z",
-      },
-    });
-    renderPage();
+      });
+      renderPage();
 
-    await user.selectOptions(
-      await screen.findByLabelText("Equipo a inscribir"),
-      "201",
-    );
-    await user.click(await screen.findByLabelText(/Usuario #1/));
-    await user.click(screen.getByLabelText(/Usuario #2/));
-    await user.click(screen.getByRole("button", { name: "Inscribir equipo" }));
+      await user.selectOptions(
+        await screen.findByLabelText("Equipo a inscribir"),
+        "201",
+      );
+      await user.click(await screen.findByLabelText(/Usuario #1/));
+      await user.click(screen.getByLabelText(/Usuario #2/));
+      await user.click(
+        screen.getByRole("button", { name: "Inscribir equipo" }),
+      );
 
-    expect(registerTeamInTournament).toHaveBeenCalledWith(
-      101,
-      201,
-      [1, 2],
-      testToken,
-    );
-    expect(
-      await screen.findByText("Equipo inscrito correctamente"),
-    ).toBeInTheDocument();
-  });
+      expect(registerTeamInTournament).toHaveBeenCalledWith(
+        101,
+        201,
+        [1, 2],
+        testToken,
+      );
+      expect(
+        await screen.findByText("Equipo inscrito correctamente"),
+      ).toBeInTheDocument();
+      if (role === "administrador") {
+        expect(
+          screen.queryByRole("button", { name: "Editar torneo" }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole("button", { name: "Inscribir equipo" }),
+        ).toBeNull();
+        expect(
+          screen.getByRole("heading", { name: "Equipos inscritos" }),
+        ).toBeVisible();
+      }
+    },
+  );
 
   it("muestra los nombres de los integrantes al inscribir", async () => {
     const user = userEvent.setup();
