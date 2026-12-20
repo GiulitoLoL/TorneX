@@ -130,6 +130,16 @@
       "type": "string"
     },
     {
+      "key": "roundRobinRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "playoffRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
       "key": "listExportFormat",
       "value": "pdf",
       "type": "string"
@@ -570,6 +580,67 @@
           ]
         },
         {
+          "name": "Preparar Liga y Grupos + Playoff",
+          "description": "Usá un torneo de Liga o Grupos + Playoff de prueba. Después de cada ajuste consultá Ver sorteo y resultados para actualizar las revisiones.",
+          "item": [
+            {
+              "name": "Cerrar inscripciones y sortear",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"preparing\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar posiciones del calendario o de los grupos",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{roundRobinRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/round-robin-positions"
+              }
+            },
+            {
+              "name": "Reprogramar partida de Liga en preparación",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"dateIndex\": {{leagueDateIndex}},\n  \"expectedRevision\": {{leagueScheduleRevision}},\n  \"expectedDrawRevision\": {{roundRobinRevision}},\n  \"reason\": \"Orden acordado\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/league-schedule"
+              }
+            },
+            {
+              "name": "Reprogramar partida de un grupo",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"groupIndex\": {{groupIndex}},\n  \"roundIndex\": {{roundIndex}},\n  \"matchIndex\": {{matchIndex}},\n  \"dateIndex\": {{leagueDateIndex}},\n  \"expectedRevision\": {{leagueScheduleRevision}},\n  \"expectedDrawRevision\": {{roundRobinRevision}},\n  \"reason\": \"Orden acordado\"\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/group-schedule"
+              }
+            },
+            {
+              "name": "Confirmar calendario e iniciar",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\",\n  \"expectedDrawRevision\": {{roundRobinRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/status"
+              }
+            },
+            {
+              "name": "Intercambiar clasificados del playoff",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"entrantIds\": [{{entrantAId}}, {{entrantBId}}],\n  \"expectedRevision\": {{playoffRevision}}\n}" },
+                "url": "{{baseUrl}}/api/tournaments/{{tournamentId}}/draw/playoff-positions",
+                "description": "Generá la llave con los clasificados y consultá el sorteo antes de ejecutar esta petición. Usá dos IDs de la llave sin resultados registrados."
+              }
+            }
+          ]
+        },
+        {
           "name": "Resolver el vencimiento",
           "description": "Acciones del organizador del torneo o de administración. Usá un torneo de prueba y copiá su fecha de fin actual a expectedTournamentEndDate.",
           "auth": {
@@ -656,7 +727,7 @@
                 "status"
               ]
             },
-            "description": "Cierra las inscripciones y guarda el sorteo de Liga, Grupos + Playoff, Suizo, Gauntlet o Free-for-All. Para Eliminación simple usá Preparar llave de Eliminación simple."
+            "description": "Inicia directamente un torneo con sorteo automático cuando el formato lo permite. Para ajustar manualmente Liga, Grupos + Playoff, Eliminación simple, Suizo o Gauntlet, usá la carpeta de preparación correspondiente."
           },
           "response": [],
           "event": [
@@ -2678,6 +2749,10 @@
                   "  }",
                   "  if (response.data?.format === 'gauntlet') {",
                   "    pm.collectionVariables.set('gauntletRevision', String(response.data.gauntletAdjustment?.revision ?? 0));",
+                  "  }",
+                  "  if (['league', 'groups_playoff'].includes(response.data?.format)) {",
+                  "    pm.collectionVariables.set('roundRobinRevision', String(response.data.roundRobinAdjustment?.revision ?? 0));",
+                  "    pm.collectionVariables.set('playoffRevision', String(response.data.playoffAdjustment?.revision ?? 0));",
                   "  }",
                   "}"
                 ]

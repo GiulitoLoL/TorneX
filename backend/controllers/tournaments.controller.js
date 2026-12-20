@@ -238,6 +238,17 @@ export async function getTournamentInitialDrawHandler(request, response) {
         }),
       );
     }
+    if (data.groupSchedule) {
+      publicDraw.groupSchedule = data.groupSchedule.map(
+        ({ groupIndex, roundIndex, matchIndex, dateIndex, revision }) => ({
+          groupIndex,
+          roundIndex,
+          matchIndex,
+          dateIndex,
+          revision,
+        }),
+      );
+    }
     if (data.swissSchedule) {
       publicDraw.swissSchedule = data.swissSchedule.map(
         ({ roundIndex, matchIndex, scheduledAt, revision }) => ({

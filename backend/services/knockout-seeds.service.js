@@ -1,4 +1,6 @@
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
+import { withGroupFixtures } from "../strategies/tournament-formats/groups-playoff-fixtures.js";
+import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { withLockedTournament } from "./tournament-transaction.js";
 
 export function swapKnockoutSeeds(
@@ -18,28 +20,70 @@ export function swapSwissOpening(id, decision, userId) {
   return swapOpeningPositions(id, decision, userId, "swiss");
 }
 
+export function swapRoundRobinPositions(id, decision, userId) {
+  return swapOpeningPositions(id, decision, userId, "round_robin");
+}
+
+export function swapPlayoffPositions(id, decision, userId) {
+  return swapOpeningPositions(id, decision, userId, "playoff");
+}
+
 function swapOpeningPositions(
   id,
   { entrantIds, expectedRevision },
   userId,
-  format,
+  mode,
 ) {
-  const swiss = format === "swiss";
-  const adjustmentKey = swiss ? "swissAdjustment" : "knockoutAdjustment";
-  const opening = swiss ? "la primera ronda del Suizo" : "la llave";
+  const roundRobin = mode === "round_robin";
+  const playoff = mode === "playoff";
+  const swiss = mode === "swiss";
+  const adjustmentKey = roundRobin
+    ? "roundRobinAdjustment"
+    : playoff
+      ? "playoffAdjustment"
+      : swiss
+        ? "swissAdjustment"
+        : "knockoutAdjustment";
+  const opening = roundRobin
+    ? "el calendario o los grupos"
+    : playoff
+      ? "la llave del playoff"
+      : swiss
+        ? "la primera ronda del Suizo"
+        : "la llave";
   return withLockedTournament(id, async (tournament, transaction) => {
-    if (tournament.modality !== format || tournament.status !== "preparing") {
+    const format = roundRobin
+      ? tournament.modality
+      : playoff
+        ? "groups_playoff"
+        : mode;
+    if (
+      tournament.modality !== format ||
+      (roundRobin && !["league", "groups_playoff"].includes(format)) ||
+      tournament.status !== (playoff ? "in_progress" : "preparing")
+    ) {
       return {
         outcome: "conflict",
-        message: `Solo podés ajustar ${opening} mientras el torneo está en preparación`,
+        message: playoff
+          ? "Solo podés ajustar la llave del playoff en un torneo en curso"
+          : `Solo podés ajustar ${opening} mientras el torneo está en preparación`,
       };
     }
     const saved = await TournamentInitialDraw.findByPk(id, { transaction });
-    const draw = saved?.draw;
-    if (draw?.format !== format || !draw.sections[0]) {
+    const draw = saved && withLeagueFixture(saved.draw);
+    const sectionsKey = playoff ? "playoffSections" : "sections";
+    const sections = draw?.[sectionsKey];
+    if (draw?.format !== format || !sections?.[0]) {
       return {
         outcome: "conflict",
         message: "El torneo todavía no tiene un sorteo guardado",
+      };
+    }
+    if (playoff && draw.results?.length) {
+      return {
+        outcome: "conflict",
+        message:
+          "Deshacé los resultados del playoff antes de ajustar sus cruces",
       };
     }
     const revision = draw[adjustmentKey]?.revision ?? 0;
@@ -51,8 +95,12 @@ function swapOpeningPositions(
     }
 
     const idsKey = "teams" in draw ? "teamIds" : "participantIds";
-    const [firstRound, ...remaining] = draw.sections;
-    const placedIds = new Set(firstRound.slots.flatMap((slot) => slot[idsKey]));
+    const editableSections = roundRobin ? sections : sections.slice(0, 1);
+    const placedIds = new Set(
+      editableSections.flatMap(({ slots }) =>
+        slots.flatMap((slot) => slot[idsKey]),
+      ),
+    );
     if (!entrantIds.every((entrantId) => placedIds.has(entrantId))) {
       return {
         outcome: "invalid_entrants",
@@ -64,15 +112,22 @@ function swapOpeningPositions(
       [firstId, secondId],
       [secondId, firstId],
     ]);
-    const slots = firstRound.slots.map((slot) => ({
-      ...slot,
-      [idsKey]: slot[idsKey].map(
-        (entrantId) => replacements.get(entrantId) ?? entrantId,
-      ),
-    }));
+    const updatedSections = sections.map((section, index) =>
+      index >= editableSections.length
+        ? section
+        : {
+            ...section,
+            slots: section.slots.map((slot) => ({
+              ...slot,
+              [idsKey]: slot[idsKey].map(
+                (entrantId) => replacements.get(entrantId) ?? entrantId,
+              ),
+            })),
+          },
+    );
     const updatedDraw = {
       ...draw,
-      sections: [{ ...firstRound, slots }, ...remaining],
+      [sectionsKey]: updatedSections,
       [adjustmentKey]: {
         revision: revision + 1,
         updatedBy: userId,
@@ -82,7 +137,7 @@ function swapOpeningPositions(
     await saved.update({ draw: updatedDraw }, { transaction });
     return {
       outcome: "updated",
-      data: { ...updatedDraw, createdAt: saved.createdAt },
+      data: { ...withGroupFixtures(updatedDraw), createdAt: saved.createdAt },
     };
   });
 }

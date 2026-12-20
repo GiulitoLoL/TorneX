@@ -243,12 +243,7 @@ export function updateTournamentStatus(
     const knockout = tournament.modality === "single_elimination";
     const swiss = tournament.modality === "swiss";
     const preparing = tournament.status === "preparing";
-    if (
-      nextStatus === "preparing" &&
-      !knockout &&
-      !swiss &&
-      tournament.modality !== "gauntlet"
-    ) {
+    if (nextStatus === "preparing" && tournament.modality === "free_for_all") {
       return { outcome: "invalid_transition" };
     }
     if (nextStatus === "in_progress" && (knockout || preparing)) {
@@ -264,7 +259,9 @@ export function updateTournamentStatus(
         ? draw?.knockoutAdjustment?.revision
         : swiss
           ? draw?.swissAdjustment?.revision
-          : draw?.gauntletAdjustment?.revision;
+          : tournament.modality === "gauntlet"
+            ? draw?.gauntletAdjustment?.revision
+            : draw?.roundRobinAdjustment?.revision;
       if (
         draw?.format !== tournament.modality ||
         expectedDrawRevision !== (revision ?? 0)
@@ -275,7 +272,9 @@ export function updateTournamentStatus(
             ? "Revisá la versión actual de la llave antes de iniciar el torneo"
             : swiss
               ? "Revisá la primera ronda del Suizo antes de iniciar el torneo"
-              : "Revisá el orden actual de Gauntlet antes de iniciar el torneo",
+              : tournament.modality === "gauntlet"
+                ? "Revisá el orden actual de Gauntlet antes de iniciar el torneo"
+                : "Revisá el calendario actual antes de iniciar el torneo",
         };
       }
     }

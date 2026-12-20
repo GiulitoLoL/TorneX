@@ -4,6 +4,7 @@ import type { ScoredMatchDecision } from "../../../shared/scored-match.ts";
 import { ApiError } from "../api/client";
 import {
   generateGroupPlayoff,
+  rescheduleGroupMatch,
   rescheduleLeagueMatch,
   scheduleSwissMatch,
   updateFreeForAllResult,
@@ -43,6 +44,9 @@ function InitialDrawView({
   const { id } = tournament;
   const managerToken =
     tournament.status === "in_progress" ? tournamentManagerToken : undefined;
+  const calendarToken =
+    managerToken ??
+    (tournament.status === "preparing" ? tournamentManagerToken : undefined);
   const scoredFormat =
     tournament.modality === "single_elimination" ||
     tournament.modality === "swiss" ||
@@ -120,21 +124,42 @@ function InitialDrawView({
             ? "Gauntlet en preparación. El duelo inicial se confirma al iniciar."
             : tournament.modality === "swiss"
               ? "Primera ronda en preparación. Los cruces se confirman al iniciar."
-              : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
+              : tournament.modality === "league" ||
+                  tournament.modality === "groups_playoff"
+                ? "Calendario en preparación. Ajustá los cruces y confirmá el inicio."
+                : "Llave en preparación. Los cruces se confirman al iniciar el torneo."}
         </p>
       )}
       {(state.draw.knockoutAdjustment ||
         state.draw.gauntletAdjustment ||
-        state.draw.swissAdjustment) && (
+        state.draw.swissAdjustment ||
+        state.draw.roundRobinAdjustment ||
+        state.draw.playoffAdjustment?.updatedBy) && (
         <p className="detail-rule-note">Sorteo ajustado manualmente</p>
       )}
       {tournament.status === "preparing" &&
         (state.draw.format === "single_elimination" ||
-          state.draw.format === "swiss") &&
+          state.draw.format === "swiss" ||
+          state.draw.format === "league" ||
+          state.draw.format === "groups_playoff") &&
         tournamentManagerToken && (
           <OpeningDrawSetup
             tournamentId={id}
             token={tournamentManagerToken}
+            draw={state.draw}
+            onSaved={replaceDraw}
+            onStart={onTournamentUpdated}
+            onRefresh={onTournamentReload}
+          />
+        )}
+      {managerToken &&
+        state.draw.format === "groups_playoff" &&
+        state.draw.playoffSections &&
+        !state.draw.results?.length && (
+          <OpeningDrawSetup
+            playoff
+            tournamentId={id}
+            token={managerToken}
             draw={state.draw}
             onSaved={replaceDraw}
             onStart={onTournamentUpdated}
@@ -210,22 +235,24 @@ function InitialDrawView({
               : undefined
           }
           leagueActions={
-            managerToken && tournament.modality === "league"
+            calendarToken && tournament.modality === "league"
               ? {
-                  async saveResult(decision) {
-                    const { data } = await updateLeagueResult(
-                      id,
-                      decision,
-                      managerToken,
-                    );
-                    replaceDraw(data);
-                  },
-                  finish: finishTournament,
+                  saveResult: managerToken
+                    ? async (decision) => {
+                        const { data } = await updateLeagueResult(
+                          id,
+                          decision,
+                          managerToken,
+                        );
+                        replaceDraw(data);
+                      }
+                    : undefined,
+                  finish: managerToken ? finishTournament : undefined,
                   async reschedule(decision) {
                     const { data } = await rescheduleLeagueMatch(
                       id,
                       decision,
-                      managerToken,
+                      calendarToken,
                     );
                     replaceDraw(data);
                   },
@@ -234,21 +261,33 @@ function InitialDrawView({
               : undefined
           }
           groupActions={
-            managerToken && tournament.modality === "groups_playoff"
+            calendarToken && tournament.modality === "groups_playoff"
               ? {
-                  async saveResult(decision) {
-                    const { data } = await updateGroupResult(
+                  saveResult: managerToken
+                    ? async (decision) => {
+                        const { data } = await updateGroupResult(
+                          id,
+                          decision,
+                          managerToken,
+                        );
+                        replaceDraw(data);
+                      }
+                    : undefined,
+                  generatePlayoff: managerToken
+                    ? async (decision) => {
+                        const { data } = await generateGroupPlayoff(
+                          id,
+                          decision,
+                          managerToken,
+                        );
+                        replaceDraw(data);
+                      }
+                    : undefined,
+                  async reschedule(decision) {
+                    const { data } = await rescheduleGroupMatch(
                       id,
                       decision,
-                      managerToken,
-                    );
-                    replaceDraw(data);
-                  },
-                  async generatePlayoff(decision) {
-                    const { data } = await generateGroupPlayoff(
-                      id,
-                      decision,
-                      managerToken,
+                      calendarToken,
                     );
                     replaceDraw(data);
                   },
@@ -345,7 +384,9 @@ export default function TournamentMatchesLive({
         <p>
           {modality === "single_elimination" ||
           modality === "gauntlet" ||
-          modality === "swiss"
+          modality === "swiss" ||
+          modality === "league" ||
+          modality === "groups_playoff"
             ? "El sorteo se realiza al cerrar las inscripciones."
             : "El sorteo se realiza al iniciar el torneo."}
         </p>

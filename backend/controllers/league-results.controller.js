@@ -9,6 +9,7 @@ import {
   setGroupResult,
 } from "../services/groups-playoff.service.js";
 import {
+  rescheduleGroupMatch,
   rescheduleLeagueMatch,
   setLeagueResult,
 } from "../services/league-results.service.js";
@@ -27,10 +28,14 @@ const scheduleSchema = z.strictObject({
   matchIndex: z.number().int().nonnegative(),
   dateIndex: z.number().int().nonnegative(),
   expectedRevision: z.number().int().nonnegative(),
+  expectedDrawRevision: z.number().int().nonnegative().optional(),
   reason: z.string().trim().min(1).max(LEAGUE_RESCHEDULE_REASON_LIMIT),
 });
 
 const groupDecisionSchema = decisionSchema.extend({
+  groupIndex: z.number().int().nonnegative(),
+});
+const groupScheduleSchema = scheduleSchema.extend({
   groupIndex: z.number().int().nonnegative(),
 });
 const playoffDecisionSchema = z.strictObject({
@@ -78,6 +83,13 @@ export const rescheduleLeagueMatchHandler = drawChangeHandler(
   (id, decision, { authUser }) =>
     rescheduleLeagueMatch(id, decision, authUser.idUsuario),
   "La reprogramación de la partida no es válida",
+  "No se pudo reprogramar la partida",
+);
+export const rescheduleGroupMatchHandler = drawChangeHandler(
+  groupScheduleSchema,
+  (id, decision, { authUser }) =>
+    rescheduleGroupMatch(id, decision, authUser.idUsuario),
+  "La reprogramación de la partida del grupo no es válida",
   "No se pudo reprogramar la partida",
 );
 export const setGroupResultHandler = drawChangeHandler(

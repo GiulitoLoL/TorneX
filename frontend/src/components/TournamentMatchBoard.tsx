@@ -376,6 +376,11 @@ export default function TournamentMatchBoard({
         schedule={draw.leagueSchedule}
         teamTournament={"teams" in draw}
         actions={leagueActions}
+        drawRevision={
+          settings.status === "preparing"
+            ? (draw.roundRobinAdjustment?.revision ?? 0)
+            : undefined
+        }
         finished={settings.status === "finished"}
       />
     );
@@ -446,7 +451,16 @@ export default function TournamentMatchBoard({
       return grouped ? (
         <div className="match-groups-playoff">
           {draw.groupFixtures && sections.length > 0 ? (
-            <GroupStage draw={draw} spots={spots} actions={groupActions} />
+            <GroupStage
+              draw={draw}
+              spots={spots}
+              actions={groupActions}
+              drawRevision={
+                settings.status === "preparing"
+                  ? (draw.roundRobinAdjustment?.revision ?? 0)
+                  : undefined
+              }
+            />
           ) : (
             <section>
               <h3>Fase de grupos</h3>

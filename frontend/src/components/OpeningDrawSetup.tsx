@@ -4,6 +4,8 @@ import { fixtureSlotIds } from "../../../shared/league-results.ts";
 import { ApiError } from "../api/client";
 import {
   swapKnockoutSeeds,
+  swapRoundRobinPositions,
+  swapPlayoffPositions,
   swapSwissOpening,
   type TournamentInitialDraw,
 } from "../api/matches.api";
@@ -18,6 +20,7 @@ export default function OpeningDrawSetup({
   onSaved,
   onStart,
   onRefresh,
+  playoff = false,
 }: {
   tournamentId: number;
   token: string;
@@ -25,6 +28,7 @@ export default function OpeningDrawSetup({
   onSaved: (draw: TournamentInitialDraw) => void;
   onStart: (tournament: Tournament) => void;
   onRefresh: () => void;
+  playoff?: boolean;
 }) {
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
@@ -38,16 +42,43 @@ export default function OpeningDrawSetup({
 
   const entrants = "teams" in draw ? draw.teams : draw.participants;
   const names = new Map(entrants.map(({ id, name }) => [id, name]));
-  const options =
-    draw.sections[0]?.slots.flatMap((slot, index) =>
+  const swiss = draw.format === "swiss";
+  const league = draw.format === "league";
+  const grouped = draw.format === "groups_playoff" && !playoff;
+  const roundRobin = league || grouped;
+  const sections = playoff
+    ? (draw.playoffSections ?? []).slice(0, 1)
+    : grouped
+      ? draw.sections
+      : draw.sections.slice(0, 1);
+  const options = sections.flatMap((section) =>
+    section.slots.flatMap((slot, index) =>
       fixtureSlotIds(slot).map((id, side) => ({
         id,
-        label: `${names.get(id) ?? `Inscripción #${id}`} · Cruce ${index + 1} · ${slot.kind === "bye" ? "Pase libre" : `Posición ${side + 1}`}`,
+        label: grouped
+          ? `${names.get(id)} · ${section.title}`
+          : `${names.get(id) ?? `Inscripción #${id}`} · Cruce ${index + 1} · ${slot.kind === "bye" ? "Pase libre" : `Posición ${side + 1}`}`,
       })),
-    ) ?? [];
-  const swiss = draw.format === "swiss";
+    ),
+  );
   const revision =
-    (swiss ? draw.swissAdjustment : draw.knockoutAdjustment)?.revision ?? 0;
+    (roundRobin
+      ? draw.roundRobinAdjustment
+      : playoff
+        ? draw.playoffAdjustment
+        : swiss
+          ? draw.swissAdjustment
+          : draw.knockoutAdjustment
+    )?.revision ?? 0;
+  const heading = grouped
+    ? "Preparar grupos"
+    : league
+      ? "Preparar calendario"
+      : playoff
+        ? "Ajustar cruces del playoff"
+        : swiss
+          ? "Preparar primera ronda"
+          : "Preparar llave";
 
   async function save(operation: () => Promise<void>) {
     if (saving) return;
@@ -73,7 +104,13 @@ export default function OpeningDrawSetup({
     event.preventDefault();
     if (!first || !second || first === second || error?.conflict) return;
     void save(async () => {
-      const swap = swiss ? swapSwissOpening : swapKnockoutSeeds;
+      const swap = roundRobin
+        ? swapRoundRobinPositions
+        : playoff
+          ? swapPlayoffPositions
+          : swiss
+            ? swapSwissOpening
+            : swapKnockoutSeeds;
       const { data } = await swap(
         tournamentId,
         [Number(first), Number(second)],
@@ -104,7 +141,11 @@ export default function OpeningDrawSetup({
       <p>{error.message}</p>
       {error.conflict && (
         <button type="button" className="secondary-button" onClick={onRefresh}>
-          {swiss ? "Recargar primera ronda" : "Recargar llave"}
+          {roundRobin
+            ? "Recargar calendario"
+            : swiss
+              ? "Recargar primera ronda"
+              : "Recargar llave"}
         </button>
       )}
     </div>
@@ -112,12 +153,15 @@ export default function OpeningDrawSetup({
 
   return (
     <section className="knockout-setup" aria-labelledby="knockout-setup-title">
-      <h3 id="knockout-setup-title">
-        {swiss ? "Preparar primera ronda" : "Preparar llave"}
-      </h3>
+      <h3 id="knockout-setup-title">{heading}</h3>
       <p>
-        Intercambiá dos posiciones de la primera ronda. Si una tiene pase libre,
-        el pase lo recibe quien ocupe esa posición.
+        {grouped
+          ? "Intercambiá dos posiciones de los grupos. Los cupos se conservan y los enfrentamientos se actualizan. También podés mover partidas a otras jornadas."
+          : league
+            ? "Intercambiá dos posiciones del calendario completo o reprogramá partidas en las fechas. Cada pareja seguirá enfrentándose una vez."
+            : playoff
+              ? "Intercambiá dos clasificados antes de registrar resultados del playoff."
+              : "Intercambiá dos posiciones de la primera ronda. Si una tiene pase libre, el pase lo recibe quien ocupe esa posición."}
       </p>
       <form onSubmit={handleSwap}>
         <div className="knockout-setup-fields">
@@ -160,24 +204,30 @@ export default function OpeningDrawSetup({
           >
             Intercambiar posiciones
           </button>
-          <button
-            className="primary-button"
-            type="button"
-            disabled={
-              saving ||
-              Boolean(first || second) ||
-              error?.conflict ||
-              options.length < 2
-            }
-            onClick={() => {
-              setError(null);
-              setConfirming(true);
-            }}
-          >
-            {swiss
-              ? "Confirmar primera ronda e iniciar"
-              : "Confirmar llave e iniciar"}
-          </button>
+          {!playoff && (
+            <button
+              className="primary-button"
+              type="button"
+              disabled={
+                saving ||
+                Boolean(first || second) ||
+                error?.conflict ||
+                options.length < 2
+              }
+              onClick={() => {
+                setError(null);
+                setConfirming(true);
+              }}
+            >
+              {grouped
+                ? "Confirmar grupos e iniciar"
+                : league
+                  ? "Confirmar calendario e iniciar"
+                  : swiss
+                    ? "Confirmar primera ronda e iniciar"
+                    : "Confirmar llave e iniciar"}
+            </button>
+          )}
         </div>
       </form>
       {notice && (
@@ -189,14 +239,20 @@ export default function OpeningDrawSetup({
       {confirming && (
         <MatchActionDialog
           title={
-            swiss
-              ? "¿Confirmar la primera ronda e iniciar el torneo?"
-              : "¿Confirmar la llave e iniciar el torneo?"
+            grouped
+              ? "¿Confirmar los grupos e iniciar el torneo?"
+              : league
+                ? "¿Confirmar el calendario e iniciar el torneo?"
+                : swiss
+                  ? "¿Confirmar la primera ronda e iniciar el torneo?"
+                  : "¿Confirmar la llave e iniciar el torneo?"
           }
           description={
-            swiss
-              ? "Se confirmarán los cruces iniciales. Las rondas siguientes se generarán según los resultados."
-              : "Se habilitará la carga de resultados y las posiciones de la llave quedarán confirmadas."
+            roundRobin
+              ? "Se habilitará la carga de resultados y quedarán confirmados los participantes y cruces. Podrás reprogramar las partidas pendientes."
+              : swiss
+                ? "Se confirmarán los cruces iniciales. Las rondas siguientes se generarán según los resultados."
+                : "Se habilitará la carga de resultados y las posiciones de la llave quedarán confirmadas."
           }
           onCancel={() => {
             if (!saving) setConfirming(false);

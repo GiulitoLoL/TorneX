@@ -47,6 +47,8 @@ La variable debe contener el dominio y omitir el sufijo `/api`.
 | `knockoutRevision` | Revisión de la llave de Eliminación simple. Ejecutá **Ver sorteo y resultados** antes de editar o confirmar la llave. |
 | `gauntletRevision` | Revisión del orden de Gauntlet. Ejecutá **Ver sorteo y resultados** antes de editar el duelo inicial, confirmarlo o cambiar al próximo desafiante. |
 | `leagueDateIndex`, `leagueScheduleRevision` | Jornada de destino desde cero y revisión del cruce a reprogramar. Consultá `leagueSchedule` en el sorteo. |
+| `roundRobinRevision` | Revisión de preparación de Liga o Grupos + Playoff. Consultá el sorteo después de cada edición. |
+| `playoffRevision` | Revisión de la llave de los clasificados. Consultá el sorteo antes de intercambiar posiciones. |
 
 Las peticiones de creación guardan `tournamentId` y `teamId` según la
 respuesta. Completá los demás identificadores en **Variables** de la colección
@@ -151,6 +153,11 @@ Elegí **Extender la fecha de fin** y completá `newTournamentEndDate`, o ejecut
 del dueño del torneo. Para probar como administrador, usá `authAdminToken`.
 
 ### Probar partidas y resultados
+
+Para preparar Liga o Grupos + Playoff manualmente, usá **02 - Torneos → Preparar Liga y Grupos + Playoff**.
+Cerrá las inscripciones, consultá el sorteo y ajustá las posiciones o las jornadas.
+Tomá la revisión de cada partida de `leagueSchedule` o `groupSchedule`. Confirmá el inicio con la revisión vigente.
+La petición de intercambio de clasificados se usa después de generar la llave y antes de guardar resultados del playoff.
 
 1. En **02 - Torneos**, elegí un ejemplo de creación según el formato. Los
    ejemplos de esa subcarpeta crean torneos individuales. **Crear torneo de

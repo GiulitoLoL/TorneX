@@ -16,6 +16,7 @@ import User from "../models/user.js";
 import { setTournamentMatchResult } from "../services/tournament-match-results.service.js";
 import { changeGauntletOrder } from "../services/gauntlet-order.service.js";
 import {
+  rescheduleGroupMatch,
   rescheduleLeagueMatch,
   setLeagueResult,
 } from "../services/league-results.service.js";
@@ -27,6 +28,8 @@ import {
 import { setSwissTieBreak } from "../services/swiss-tie-breaks.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
 import {
+  swapRoundRobinPositions,
+  swapPlayoffPositions,
   swapKnockoutSeeds,
   swapSwissOpening,
 } from "../services/knockout-seeds.service.js";
@@ -77,6 +80,144 @@ describe("tournaments service", () => {
     vi.clearAllMocks();
     User.findAll.mockResolvedValue([]);
   });
+
+  it.each(["league", "groups_playoff"])(
+    "prepara %s, intercambia participantes, reprograma y exige confirmar la revisión vigente",
+    async (format) => {
+      const grouped = format === "groups_playoff";
+      const ids = [11, 12, 13, 14, 15, 16];
+      const tournament = {
+        id: 101,
+        modality: format,
+        status: "open",
+        isTeamTournament: false,
+        maxParticipants: 6,
+        ...(grouped
+          ? { groupCount: 2, playoffSpots: 4, maxParticipantsPerGroup: 3 }
+          : {}),
+        update: vi.fn(async (changes) => Object.assign(tournament, changes)),
+      };
+      Tournament.findByPk.mockResolvedValue(tournament);
+      const findRegistrations = vi
+        .spyOn(TournamentIndividualRegistration, "findAll")
+        .mockResolvedValue(ids.map((id) => ({ id, userId: id })));
+      User.findAll.mockResolvedValue(
+        ids.map((idUsuario) => ({ idUsuario, nombre: `Jugador ${idUsuario}` })),
+      );
+      try {
+        await expect(
+          updateTournamentStatus(101, "preparing"),
+        ).resolves.toMatchObject({
+          outcome: "updated",
+          tournament: { status: "preparing" },
+        });
+        const saved = {
+          draw: TournamentInitialDraw.create.mock.calls[0][0].draw,
+          update: vi.fn(async (changes) => Object.assign(saved, changes)),
+        };
+        TournamentInitialDraw.findByPk.mockResolvedValue(saved);
+        const before = await getTournamentInitialDraw(101);
+        const first = before.sections[0].slots[0].participantIds[0];
+        const second = grouped
+          ? before.sections[1].slots[0].participantIds[0]
+          : before.sections[0].slots[1].participantIds[0];
+        await expect(
+          swapRoundRobinPositions(
+            101,
+            { entrantIds: [first, second], expectedRevision: 0 },
+            1,
+          ),
+        ).resolves.toMatchObject({
+          outcome: "updated",
+          data: { roundRobinAdjustment: { revision: 1 } },
+        });
+        const changed = await getTournamentInitialDraw(101);
+        expect(changed.sections[0].slots[0].participantIds[0]).toBe(second);
+        if (grouped) {
+          expect(changed.sections[1].slots[0].participantIds[0]).toBe(first);
+          expect(
+            changed.sections.map(({ slots }) => slots[0].participantIds.length),
+          ).toEqual([3, 3]);
+        }
+        const fixtures = grouped ? changed.groupFixtures : [changed.sections];
+        for (const fixture of fixtures) {
+          const pairs = fixture.flatMap(({ slots }) =>
+            slots
+              .filter(({ kind }) => kind === "match")
+              .map(({ participantIds }) =>
+                [...participantIds].sort().join("-"),
+              ),
+          );
+          expect(new Set(pairs).size).toBe(grouped ? 3 : 15);
+          expect(pairs).toHaveLength(grouped ? 3 : 15);
+        }
+        const matchIndex = fixtures[0][0].slots.findIndex(
+          ({ kind }) => kind === "match",
+        );
+        const schedule = grouped ? rescheduleGroupMatch : rescheduleLeagueMatch;
+        const decision = {
+          ...(grouped ? { groupIndex: 0 } : {}),
+          roundIndex: 0,
+          matchIndex,
+          dateIndex: 1,
+          expectedRevision: 0,
+          expectedDrawRevision: 0,
+          reason: "Orden acordado",
+        };
+        await expect(schedule(101, decision, 1)).resolves.toMatchObject({
+          outcome: "conflict",
+        });
+        await expect(
+          schedule(101, { ...decision, expectedDrawRevision: 1 }, 1),
+        ).resolves.toMatchObject({
+          outcome: "updated",
+          data: { roundRobinAdjustment: { revision: 2 } },
+        });
+        const score = grouped ? setGroupResult : setLeagueResult;
+        await expect(
+          score(101, { ...decision, score: [2, 0], expectedScore: null }),
+        ).resolves.toMatchObject({ outcome: "conflict" });
+        await expect(
+          updateTournamentStatus(101, "in_progress", 1),
+        ).resolves.toMatchObject({ outcome: "draw_unavailable" });
+        await expect(
+          updateTournamentStatus(101, "in_progress", 2),
+        ).resolves.toMatchObject({
+          outcome: "updated",
+          tournament: { status: "in_progress" },
+        });
+        await expect(
+          swapRoundRobinPositions(
+            101,
+            { entrantIds: [first, second], expectedRevision: 2 },
+            1,
+          ),
+        ).resolves.toMatchObject({ outcome: "conflict" });
+        await expect(
+          score(101, { ...decision, score: [2, 0], expectedScore: null }),
+        ).resolves.toMatchObject({ outcome: "updated" });
+        const final = await getTournamentInitialDraw(101);
+        expect(
+          final[grouped ? "groupSchedule" : "leagueSchedule"][0],
+        ).toMatchObject({ dateIndex: 1, revision: 1 });
+        await expect(
+          schedule(
+            101,
+            {
+              ...decision,
+              dateIndex: 2,
+              expectedRevision: 1,
+              expectedDrawRevision: 2,
+            },
+            1,
+          ),
+        ).resolves.toMatchObject({ outcome: "conflict" });
+        expect(TournamentInitialDraw.create).toHaveBeenCalledOnce();
+      } finally {
+        findRegistrations.mockRestore();
+      }
+    },
+  );
 
   it("mantiene vigente la fecha de fin hasta medianoche en Argentina", () => {
     const tournament = { status: "in_progress", endDate: "2026-12-10" };
@@ -832,6 +973,56 @@ describe("tournaments service", () => {
     await setGroupResult(101, { ...opening, expectedScore: null });
     await generateGroupPlayoff(101, playoff);
 
+    const playoffRevision = saved.draw.playoffAdjustment.revision;
+    await expect(
+      swapPlayoffPositions(
+        101,
+        {
+          entrantIds: [11, 12],
+          expectedRevision: playoffRevision,
+        },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "invalid_entrants" });
+    await expect(
+      swapPlayoffPositions(
+        101,
+        {
+          entrantIds: [15, 13],
+          expectedRevision: playoffRevision,
+        },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "updated" });
+    expect(
+      saved.draw.playoffSections[0].slots.map(
+        ({ participantIds }) => participantIds,
+      ),
+    ).toEqual([
+      [11, 13],
+      [14, 15],
+    ]);
+    await expect(
+      swapPlayoffPositions(
+        101,
+        {
+          entrantIds: [13, 15],
+          expectedRevision: playoffRevision,
+        },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "conflict" });
+    await expect(
+      swapPlayoffPositions(
+        101,
+        {
+          entrantIds: [13, 15],
+          expectedRevision: playoffRevision + 1,
+        },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "updated" });
+
     const semifinal = {
       roundIndex: 0,
       matchIndex: 0,
@@ -844,6 +1035,16 @@ describe("tournaments service", () => {
       outcome: "updated",
       data: { groupFixtures: initial.groupFixtures },
     });
+    await expect(
+      swapPlayoffPositions(
+        101,
+        {
+          entrantIds: [15, 13],
+          expectedRevision: playoffRevision + 2,
+        },
+        1,
+      ),
+    ).resolves.toMatchObject({ outcome: "conflict" });
     expect(
       await setGroupResult(101, {
         ...opening,

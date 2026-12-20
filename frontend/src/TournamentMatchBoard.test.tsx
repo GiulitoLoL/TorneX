@@ -141,6 +141,72 @@ describe("tableros de partidas", () => {
     expect(bracket.queryByText("Halcones")).not.toBeInTheDocument();
   });
 
+  it("permite reprogramar un cruce de grupo durante la preparación sin habilitar marcadores", async ({
+    onTestFinished,
+  }) => {
+    mockMatchDialogs(onTestFinished);
+    const draw = {
+      ...teamDraw("groups_playoff", [
+        { title: "Grupo A", slots: [{ kind: "group", teamIds: [1, 3] }] },
+        { title: "Grupo B", slots: [{ kind: "group", teamIds: [2, 4] }] },
+      ]),
+      groupFixtures: [
+        [
+          {
+            title: "Fecha 1",
+            slots: [{ kind: "match" as const, teamIds: [1, 3] }],
+          },
+        ],
+        [
+          {
+            title: "Fecha 1",
+            slots: [{ kind: "match" as const, teamIds: [2, 4] }],
+          },
+        ],
+      ],
+      roundRobinAdjustment: { revision: 2, updatedBy: 1, updatedAt: createdAt },
+    };
+    const reschedule = vi.fn().mockResolvedValue(undefined);
+    render(
+      <TournamentMatchBoard
+        draw={draw}
+        settings={{ playoffSpots: 2, status: "preparing" }}
+        groupActions={{ reschedule, refresh: vi.fn() }}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /^Cargar marcador/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Generar playoff" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Grupo B" })).getByRole(
+        "button",
+        { name: "Reprogramar Pumas contra Lobos" },
+      ),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Nueva fecha"), {
+      target: { value: "1" },
+    });
+    expect(
+      dialog.getByLabelText("Motivo del cambio (opcional)"),
+    ).not.toBeRequired();
+    fireEvent.submit(dialog.getByLabelText("Nueva fecha").closest("form")!);
+    await waitFor(() =>
+      expect(reschedule).toHaveBeenCalledWith({
+        groupIndex: 1,
+        roundIndex: 0,
+        matchIndex: 0,
+        dateIndex: 1,
+        expectedRevision: 0,
+        expectedDrawRevision: 2,
+        reason: "Ajuste durante la preparación",
+      }),
+    );
+  });
+
   it("muestra ambos grupos y permite guardar el marcador de uno y desempatar el otro", async ({
     onTestFinished,
   }) => {

@@ -130,6 +130,9 @@ export function generateGroupPlayoff(id, { tieBreaks }) {
       qualifiers,
       "teams" in draw ? "teamIds" : "participantIds",
     );
+    draw.playoffAdjustment = {
+      revision: (draw.playoffAdjustment?.revision ?? 0) + 1,
+    };
     draw.groupTieBreaks = tieBreaks;
     return { draw };
   });

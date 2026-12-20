@@ -1,5 +1,6 @@
 import { leagueScoresMatch } from "../../shared/league-results.js";
 import TournamentInitialDraw from "../models/TournamentInitialDraw.js";
+import { withGroupFixtures } from "../strategies/tournament-formats/groups-playoff-fixtures.js";
 import { withLeagueFixture } from "../strategies/tournament-formats/league-fixture.js";
 import { withLockedTournament } from "./tournament-transaction.js";
 
@@ -70,28 +71,80 @@ export function setLeagueResult(id, decision) {
 }
 
 export function rescheduleLeagueMatch(id, decision, userId) {
-  return withLockedLeagueDraw(id, async (draw, saved, transaction) => {
-    const { roundIndex, matchIndex, dateIndex, expectedRevision, reason } =
-      decision;
-    const slot = draw.sections[roundIndex]?.slots[matchIndex];
+  return rescheduleRoundRobinMatch(id, decision, userId, "league");
+}
+
+export function rescheduleGroupMatch(id, decision, userId) {
+  return rescheduleRoundRobinMatch(id, decision, userId, "groups_playoff");
+}
+
+function rescheduleRoundRobinMatch(id, decision, userId, format) {
+  const grouped = format === "groups_playoff";
+  return withLockedTournament(id, async (tournament, transaction) => {
+    const preparing = tournament.status === "preparing";
+    if (
+      tournament.modality !== format ||
+      (!preparing && tournament.status !== "in_progress")
+    ) {
+      return {
+        outcome: "conflict",
+        message:
+          "Solo se pueden reprogramar partidas en preparación o en curso",
+      };
+    }
+    const saved = await TournamentInitialDraw.findByPk(id, { transaction });
+    if (saved?.draw.format !== format) {
+      return {
+        outcome: "conflict",
+        message: "El torneo todavía no tiene un fixture guardado",
+      };
+    }
+    const { groupFixtures, ...draw } = withGroupFixtures(
+      withLeagueFixture(saved.draw),
+    );
+    const {
+      groupIndex,
+      roundIndex,
+      matchIndex,
+      dateIndex,
+      expectedRevision,
+      expectedDrawRevision,
+      reason,
+    } = decision;
+    const drawRevision = draw.roundRobinAdjustment?.revision ?? 0;
+    if (
+      (preparing || expectedDrawRevision !== undefined) &&
+      expectedDrawRevision !== drawRevision
+    ) {
+      return {
+        outcome: "conflict",
+        message: "El sorteo cambió. Recargá el tablero",
+      };
+    }
+    const sections = grouped ? groupFixtures[groupIndex] : draw.sections;
+    const slot = sections?.[roundIndex]?.slots[matchIndex];
     if (slot?.kind !== "match") return { outcome: "match_not_found" };
-    if (dateIndex > draw.sections.length) {
+    if (dateIndex > sections.length) {
       return {
         outcome: "invalid_date",
-        message: "Elegí una fecha de la liga o la fecha de recuperación",
+        message: "Elegí una jornada del calendario o la fecha de recuperación",
       };
     }
 
     const sameMatch = (entry) =>
-      entry.roundIndex === roundIndex && entry.matchIndex === matchIndex;
-    if (draw.leagueResults?.some(sameMatch)) {
+      entry.roundIndex === roundIndex &&
+      entry.matchIndex === matchIndex &&
+      (!grouped || entry.groupIndex === groupIndex);
+    const results = grouped ? draw.groupResults : draw.leagueResults;
+    if (results?.some(sameMatch)) {
       return {
         outcome: "conflict",
         message: "La partida ya tiene un marcador guardado",
       };
     }
 
-    const schedule = draw.leagueSchedule ?? [];
+    const scheduleKey = grouped ? "groupSchedule" : "leagueSchedule";
+    const schedule = draw[scheduleKey] ?? [];
     const current = schedule.find(sameMatch);
     const revision = current?.revision ?? 0;
     if (revision !== expectedRevision) {
@@ -107,21 +160,35 @@ export function rescheduleLeagueMatch(id, decision, userId) {
       };
     }
 
-    const leagueSchedule = schedule.filter((entry) => !sameMatch(entry));
-    leagueSchedule.push({
+    const updatedSchedule = schedule.filter((entry) => !sameMatch(entry));
+    const updatedAt = new Date().toISOString();
+    updatedSchedule.push({
+      ...(grouped ? { groupIndex } : {}),
       roundIndex,
       matchIndex,
       dateIndex,
       revision: revision + 1,
       reason,
       updatedBy: userId,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     });
-    const updatedDraw = { ...draw, leagueSchedule };
+    const updatedDraw = {
+      ...draw,
+      [scheduleKey]: updatedSchedule,
+      ...(preparing
+        ? {
+            roundRobinAdjustment: {
+              revision: drawRevision + 1,
+              updatedBy: userId,
+              updatedAt,
+            },
+          }
+        : {}),
+    };
     await saved.update({ draw: updatedDraw }, { transaction });
     return {
       outcome: "updated",
-      data: { ...updatedDraw, createdAt: saved.createdAt },
+      data: { ...withGroupFixtures(updatedDraw), createdAt: saved.createdAt },
     };
   });
 }
