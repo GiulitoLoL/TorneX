@@ -1,5 +1,6 @@
 import database from "../config/database.js";
 import Tournament from "../models/Tournament.js";
+import { checkTournamentAdministratorWrite } from "./tournament-participation.service.js";
 
 export function withLockedTournament(
   id,
@@ -13,6 +14,11 @@ export function withLockedTournament(
       lock: transaction.LOCK.UPDATE,
     });
     if (!tournament) return { outcome: "not_found" };
+    const denied = await checkTournamentAdministratorWrite(
+      tournament,
+      transaction,
+    );
+    if (denied) return denied;
     return operation(tournament, transaction);
   });
 }

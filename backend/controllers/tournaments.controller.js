@@ -13,6 +13,7 @@ import {
   listActiveIndividualRegistrations,
 } from "../services/individual-registrations.service.js";
 import { getTournamentInitialDraw } from "../services/tournament-initial-draws.service.js";
+import { isRegisteredInTournament } from "../services/tournament-participation.service.js";
 import {
   createTournament,
   deleteTournament,
@@ -192,9 +193,20 @@ export async function getTournamentByIdHandler(request, response) {
       });
     }
 
-    return response.status(200).json({
-      data: tournament,
-    });
+    if (response.locals.authRole === "administrador") {
+      const viewerIsParticipating = await isRegisteredInTournament(
+        tournament,
+        response.locals.authUser.idUsuario,
+      );
+      const data =
+        typeof tournament.toJSON === "function"
+          ? tournament.toJSON()
+          : tournament;
+      return response
+        .status(200)
+        .json({ data: { ...data, viewerIsParticipating } });
+    }
+    return response.status(200).json({ data: tournament });
   } catch {
     return response.status(500).json({
       message: "No se pudo obtener el torneo",
@@ -406,6 +418,8 @@ export async function updateTournamentHandler(request, response) {
       idValidation.data,
       dataValidation.data,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
 
     if (result.outcome === "not_found") {
       return response.status(404).json({
@@ -448,6 +462,8 @@ export async function resolveTournamentDeadlineHandler(request, response) {
 
   try {
     const result = await resolveTournamentDeadline(id.data, decision.data);
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
     if (result.outcome === "not_found") {
       return response.status(404).json({ message: "Torneo no encontrado" });
     }
@@ -495,6 +511,8 @@ export async function updateTournamentStatusHandler(request, response) {
       dataValidation.data.status,
       dataValidation.data.expectedDrawRevision,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
 
     if (result.outcome === "not_found") {
       return response.status(404).json({
@@ -534,6 +552,8 @@ export async function deleteTournamentHandler(request, response) {
 
   try {
     const result = await deleteTournament(validation.data);
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
 
     if (result.outcome === "not_found") {
       return response.status(404).json({
@@ -572,6 +592,8 @@ export async function updateTournamentArchiveHandler(request, response) {
       reason,
       response.locals.authUser.idUsuario,
     );
+    if (result.outcome === "participating_administrator")
+      return response.status(403).json({ message: result.message });
     if (result.outcome === "not_found") {
       return response.status(404).json({ message: "Torneo no encontrado" });
     }

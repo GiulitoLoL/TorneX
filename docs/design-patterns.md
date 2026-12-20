@@ -128,6 +128,16 @@ o deshacer un marcador, la tabla se vuelve a calcular sin mantener una segunda
 copia de las posiciones en la base. El servidor verifica el cierre y usa
 el bloqueo del torneo para coordinar actualizaciones concurrentes.
 
+### Permisos de administradores participantes
+
+El middleware de acceso identifica al administrador que realiza una escritura
+y conserva su ID en un contexto asíncrono limitado a esa solicitud. El
+[servicio de participación](../backend/services/tournament-participation.service.js)
+consulta la inscripción individual o el plantel activo bajo el mismo bloqueo
+del torneo que usan las inscripciones. Así, una inscripción y una edición
+simultáneas se resuelven en orden y se evita aplicar una modificación cuando
+la cuenta ya está inscrita. Las operaciones de consulta siguen disponibles.
+
 ## Reutilización del calendario y la llave en Grupos + Playoff
 
 `groups-playoff-fixtures.js` aplica la rotación de Liga a cada grupo del

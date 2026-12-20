@@ -1845,7 +1845,7 @@
                 "me"
               ]
             },
-            "description": "Participante autenticado. El torneo individual debe estar abierto."
+            "description": "Participante o administrador autenticado. El torneo individual debe estar abierto. Usá authAdminToken para probar la participación administrativa y el bloqueo 403 en las operaciones de gestión del mismo torneo."
           },
           "response": [],
           "event": [
@@ -1888,7 +1888,7 @@
                 "me"
               ]
             },
-            "description": "Cancela la inscripción de la cuenta autenticada mientras el torneo está abierto."
+            "description": "Cancela la inscripción de la cuenta autenticada mientras el torneo está abierto. Si la cuenta es administradora, recupera sus permisos de gestión sobre ese torneo."
           },
           "response": [],
           "event": [

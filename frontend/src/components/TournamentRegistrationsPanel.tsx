@@ -22,6 +22,8 @@ interface TournamentRegistrationsPanelProps {
   maxTeamMembers: number | null;
   isOpening: boolean;
   onOpenRegistrations: () => Promise<void>;
+  canManage?: boolean;
+  onRosterRegistered?: (memberIds: number[]) => void;
 }
 
 type PanelState =
@@ -61,6 +63,8 @@ export default function TournamentRegistrationsPanel({
   maxTeamMembers,
   isOpening,
   onOpenRegistrations,
+  canManage = true,
+  onRosterRegistered,
 }: TournamentRegistrationsPanelProps) {
   const [state, setState] = useState<PanelState>({ status: "loading" });
   const [selectedTeamId, setSelectedTeamId] = useState("");
@@ -80,7 +84,9 @@ export default function TournamentRegistrationsPanel({
 
     void Promise.all([
       listTournamentRegistrations(tournamentId, token),
-      listTeams({ page: 1, limit: 100 }),
+      canManage
+        ? listTeams({ page: 1, limit: 100 })
+        : Promise.resolve({ data: [] as Team[] }),
     ])
       .then(([registrationsResponse, teamsResponse]) => {
         if (!active) {
@@ -110,7 +116,7 @@ export default function TournamentRegistrationsPanel({
     return () => {
       active = false;
     };
-  }, [reloadVersion, token, tournamentId]);
+  }, [reloadVersion, token, tournamentId, canManage]);
 
   function reloadRegistrations() {
     setState({ status: "loading" });
@@ -198,6 +204,7 @@ export default function TournamentRegistrationsPanel({
         selectedMemberIds,
         token,
       );
+      onRosterRegistered?.(selectedMemberIds);
       setSelectedTeamId("");
       setSelectedMemberIds([]);
       setTeamMembers([]);
@@ -256,7 +263,7 @@ export default function TournamentRegistrationsPanel({
         )}
       </div>
 
-      {tournamentStatus === "draft" && (
+      {canManage && tournamentStatus === "draft" && (
         <div className="registration-gate">
           <p>
             El torneo todavía está en borrador. Abrí las inscripciones para
@@ -280,88 +287,92 @@ export default function TournamentRegistrationsPanel({
         </p>
       )}
 
-      {tournamentStatus === "open" && state.status === "success" && (
-        <form className="registration-form" onSubmit={handleRegistration}>
-          <div className="form-field">
-            <label htmlFor="registration-team">Equipo a inscribir</label>
-            <select
-              id="registration-team"
-              value={selectedTeamId}
-              onChange={(event) => void handleTeamSelection(event.target.value)}
-              disabled={isSubmitting || isFull || availableTeams.length === 0}
-            >
-              <option value="">Seleccioná un equipo</option>
-              {availableTeams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name} (#{team.id})
-                </option>
-              ))}
-            </select>
-          </div>
+      {canManage &&
+        tournamentStatus === "open" &&
+        state.status === "success" && (
+          <form className="registration-form" onSubmit={handleRegistration}>
+            <div className="form-field">
+              <label htmlFor="registration-team">Equipo a inscribir</label>
+              <select
+                id="registration-team"
+                value={selectedTeamId}
+                onChange={(event) =>
+                  void handleTeamSelection(event.target.value)
+                }
+                disabled={isSubmitting || isFull || availableTeams.length === 0}
+              >
+                <option value="">Seleccioná un equipo</option>
+                {availableTeams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name} (#{team.id})
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {selectedTeamId && (
-            <fieldset className="registration-roster">
-              <legend>Integrantes que participarán</legend>
-              <p className="field-hint">
-                Seleccioná entre {effectiveMinimum} y {effectiveMaximum}.
-                Elegidos: {selectedMemberIds.length}.
-              </p>
-
-              {isLoadingMembers && <p>Cargando integrantes…</p>}
-
-              {membersError && (
-                <p className="feedback-message feedback-error" role="alert">
-                  {membersError}
+            {selectedTeamId && (
+              <fieldset className="registration-roster">
+                <legend>Integrantes que participarán</legend>
+                <p className="field-hint">
+                  Seleccioná entre {effectiveMinimum} y {effectiveMaximum}.
+                  Elegidos: {selectedMemberIds.length}.
                 </p>
-              )}
 
-              {!isLoadingMembers &&
-                !membersError &&
-                teamMembers.length === 0 && (
-                  <p>Este equipo todavía no tiene integrantes disponibles.</p>
+                {isLoadingMembers && <p>Cargando integrantes…</p>}
+
+                {membersError && (
+                  <p className="feedback-message feedback-error" role="alert">
+                    {membersError}
+                  </p>
                 )}
 
-              {!isLoadingMembers && teamMembers.length > 0 && (
-                <div className="registration-roster-options">
-                  {teamMembers.map((member) => (
-                    <label
-                      key={member.id}
-                      className="registration-roster-option"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedMemberIds.includes(member.userId)}
-                        onChange={() => toggleMember(member.userId)}
-                        disabled={
-                          isSubmitting ||
-                          (!selectedMemberIds.includes(member.userId) &&
-                            selectedMemberIds.length >= effectiveMaximum)
-                        }
-                      />
-                      <span>
-                        {member.nombre ?? `Usuario #${member.userId}`}
-                        {member.isCaptain ? " · Capitán" : ""}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </fieldset>
-          )}
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={
-              isSubmitting ||
-              isFull ||
-              availableTeams.length === 0 ||
-              !hasValidRoster
-            }
-          >
-            {isSubmitting ? "Inscribiendo…" : "Inscribir equipo"}
-          </button>
-        </form>
-      )}
+                {!isLoadingMembers &&
+                  !membersError &&
+                  teamMembers.length === 0 && (
+                    <p>Este equipo todavía no tiene integrantes disponibles.</p>
+                  )}
+
+                {!isLoadingMembers && teamMembers.length > 0 && (
+                  <div className="registration-roster-options">
+                    {teamMembers.map((member) => (
+                      <label
+                        key={member.id}
+                        className="registration-roster-option"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedMemberIds.includes(member.userId)}
+                          onChange={() => toggleMember(member.userId)}
+                          disabled={
+                            isSubmitting ||
+                            (!selectedMemberIds.includes(member.userId) &&
+                              selectedMemberIds.length >= effectiveMaximum)
+                          }
+                        />
+                        <span>
+                          {member.nombre ?? `Usuario #${member.userId}`}
+                          {member.isCaptain ? " · Capitán" : ""}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            )}
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={
+                isSubmitting ||
+                isFull ||
+                availableTeams.length === 0 ||
+                !hasValidRoster
+              }
+            >
+              {isSubmitting ? "Inscribiendo…" : "Inscribir equipo"}
+            </button>
+          </form>
+        )}
 
       {tournamentStatus === "open" && state.status === "success" && isFull && (
         <p className="detail-rule-note">El torneo alcanzó su cupo máximo.</p>
@@ -434,7 +445,7 @@ export default function TournamentRegistrationsPanel({
                 >
                   Ver equipo
                 </Link>
-                {tournamentStatus === "open" && (
+                {canManage && tournamentStatus === "open" && (
                   <button
                     className="danger-button"
                     type="button"

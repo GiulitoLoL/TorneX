@@ -154,6 +154,11 @@ del dueño del torneo. Para probar como administrador, usá `authAdminToken`.
 
 ### Probar partidas y resultados
 
+Para probar la participación administrativa, usá `authAdminToken` en **Inscribirme al torneo individual** sobre un torneo de prueba abierto.
+Consultá su detalle y verificá `viewerIsParticipating: true`. Una operación de
+gestión con ese token devuelve `403` sobre ese torneo. Al retirar la inscripción
+individual con el mismo token, el administrador recupera la gestión.
+
 Para preparar Liga o Grupos + Playoff manualmente, usá **02 - Torneos → Preparar Liga y Grupos + Playoff**.
 Cerrá las inscripciones, consultá el sorteo y ajustá las posiciones o las jornadas.
 Tomá la revisión de cada partida de `leagueSchedule` o `groupSchedule`. Confirmá el inicio con la revisión vigente.

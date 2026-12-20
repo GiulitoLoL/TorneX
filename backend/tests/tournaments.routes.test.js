@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import app from "../app.js";
 import Tournament from "../models/Tournament.js";
+import TournamentRegistration from "../models/TournamentRegistration.js";
 import Role from "../models/role.js";
 import {
   swapKnockoutSeeds,
@@ -197,6 +198,7 @@ describe("GET /api/tournaments/:id", () => {
   });
 
   it("devuelve el torneo solicitado", async () => {
+    vi.spyOn(TournamentRegistration, "findAll").mockResolvedValue([]);
     const tournamentId = nextTestId();
     const tournament = {
       id: tournamentId,
@@ -210,7 +212,9 @@ describe("GET /api/tournaments/:id", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ data: tournament });
+    expect(response.body).toEqual({
+      data: { ...tournament, viewerIsParticipating: false },
+    });
     expect(getTournamentById).toHaveBeenCalledWith(tournamentId, {
       publicOnly: false,
       includeArchived: true,

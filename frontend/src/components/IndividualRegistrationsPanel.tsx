@@ -16,6 +16,7 @@ interface Props {
   drawnParticipants?: { id: number; name: string }[];
   isOpening: boolean;
   onOpen: () => Promise<void>;
+  onRegistrationChanged?: (registered: boolean) => void;
 }
 
 export default function IndividualRegistrationsPanel({
@@ -26,6 +27,7 @@ export default function IndividualRegistrationsPanel({
   drawnParticipants,
   isOpening,
   onOpen,
+  onRegistrationChanged,
 }: Props) {
   const { id, status, maxParticipants } = tournament;
   const [summary, setSummary] = useState<IndividualRegistrationSummary | null>(
@@ -42,7 +44,10 @@ export default function IndividualRegistrationsPanel({
     const controller = new AbortController();
     void getIndividualRegistrations(id, token, controller.signal)
       .then(({ data }) => {
-        if (!controller.signal.aborted) setSummary(data);
+        if (!controller.signal.aborted) {
+          setSummary(data);
+          onRegistrationChanged?.(data.isRegistered);
+        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -56,7 +61,7 @@ export default function IndividualRegistrationsPanel({
         }
       });
     return () => controller.abort();
-  }, [id, status, token]);
+  }, [id, status, token, onRegistrationChanged]);
 
   async function changeRegistration(registered: boolean) {
     if (!token || isSubmitting) return;
@@ -65,6 +70,7 @@ export default function IndividualRegistrationsPanel({
     try {
       const { data } = await setIndividualRegistration(id, registered, token);
       setSummary((previous) => ({ ...previous, ...data }));
+      onRegistrationChanged?.(data.isRegistered);
       setFeedback({
         type: "success",
         message: registered
@@ -129,7 +135,10 @@ export default function IndividualRegistrationsPanel({
       {!summary && !feedback && <p role="status">Cargando inscripciones…</p>}
 
       {status === "open" && !token && (
-        <p>Iniciá sesión con una cuenta de participante para inscribirte.</p>
+        <p>
+          Iniciá sesión con una cuenta de participante o administrador para
+          inscribirte.
+        </p>
       )}
       {status === "open" && summary?.isRegistered && (
         <div className="registration-gate">

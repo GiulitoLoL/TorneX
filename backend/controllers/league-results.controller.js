@@ -57,6 +57,8 @@ function drawChangeHandler(schema, operation, invalidMessage, errorMessage) {
     }
     try {
       const result = await operation(id.data, decision.data, response.locals);
+      if (result.outcome === "participating_administrator")
+        return response.status(403).json({ message: result.message });
       if (result.outcome === "not_found")
         return response.status(404).json({ message: "Torneo no encontrado" });
       if (result.outcome === "match_not_found")

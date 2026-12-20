@@ -54,6 +54,10 @@ vi.mock("../models/TournamentRegistration.js", () => ({
   },
 }));
 
+vi.mock("../models/TournamentIndividualRegistration.js", () => ({
+  default: { findOne: vi.fn() },
+}));
+
 vi.mock("../models/TournamentRegistrationMember.js", () => ({
   default: {
     bulkCreate: vi.fn(),
@@ -299,7 +303,7 @@ describe("registrations service", () => {
       registration: withdrawnRegistration,
     });
     expect(Tournament.findByPk).toHaveBeenCalledWith(101, {
-      attributes: ["id", "status"],
+      attributes: ["id", "status", "isTeamTournament"],
       transaction,
       lock: "UPDATE",
     });
